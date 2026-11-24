@@ -1,0 +1,46 @@
+# SingerBio – 12 vyhľadávaní z tabuľky v kapitole 5
+# Spúšťaj v otvorenom termináli kontajnera PyLucene v priečinku /work.
+
+# Každý príkaz vyhľadá a vypíše päť výsledkov. V komentári pri príkaze je očakávané P@5 z konzultácie.
+
+# DOPYT 1 – female pop singer songwriter
+
+# 1.1  Pôvodný TSV index – všetkých 11 325 profilov SingerBio  |  P@5 = 4/5
+python -m singerbio search "female pop singer songwriter" --limit 5
+
+# 1.2  PyLucene iba s údajmi zo SingerBio – všetkých 11 325 profilov  |  P@5 = 5/5
+python -m singerbio --data-dir data/singerbio-only lucene-search "female pop singer songwriter" --limit 5
+
+# 1.3  PyLucene so SingerBio a Wikipédiou – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho  |  P@5 = 0/5
+python -m singerbio --data-dir data/full-outer lucene-search "(female pop singer songwriter) -row_origin:wiki_only" --limit 5
+
+# 1.4  Ten istý index PyLucene – iba 10 003 profilov s pripojeným wiki článkom (matched)  |  P@5 = 0/5
+python -m singerbio --data-dir data/full-outer lucene-search "row_origin:matched AND (female pop singer songwriter)" --limit 5
+
+# DOPYT 2 – British rock band
+
+# 2.1  Pôvodný TSV index – všetkých 11 325 profilov SingerBio  |  P@5 = 3/5
+python -m singerbio search "British rock band" --limit 5
+
+# 2.2  PyLucene iba s údajmi zo SingerBio – všetkých 11 325 profilov  |  P@5 = 5/5
+python -m singerbio --data-dir data/singerbio-only lucene-search "British rock band" --limit 5
+
+# 2.3  PyLucene so SingerBio a Wikipédiou – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho  |  P@5 = 5/5
+python -m singerbio --data-dir data/full-outer lucene-search "(British rock band) -row_origin:wiki_only" --limit 5
+
+# 2.4  Ten istý index PyLucene – iba 10 003 profilov s pripojeným wiki článkom (matched)  |  P@5 = 5/5
+python -m singerbio --data-dir data/full-outer lucene-search "row_origin:matched AND (British rock band)" --limit 5
+
+# DOPYT 3 – Classical composer opera symphony
+
+# 3.1  Pôvodný TSV index – všetkých 11 325 profilov SingerBio  |  P@5 = 4/5
+python -m singerbio search "Classical composer opera symphony" --limit 5
+
+# 3.2  PyLucene iba s údajmi zo SingerBio – všetkých 11 325 profilov  |  P@5 = 5/5
+python -m singerbio --data-dir data/singerbio-only lucene-search "Classical composer opera symphony" --limit 5
+
+# 3.3  PyLucene so SingerBio a Wikipédiou – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho  |  P@5 = 5/5
+python -m singerbio --data-dir data/full-outer lucene-search "(Classical composer opera symphony) -row_origin:wiki_only" --limit 5
+
+# 3.4  Ten istý index PyLucene – iba 10 003 profilov s pripojeným wiki článkom (matched)  |  P@5 = 5/5
+python -m singerbio --data-dir data/full-outer lucene-search "row_origin:matched AND (Classical composer opera symphony)" --limit 5

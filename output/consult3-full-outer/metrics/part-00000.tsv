@@ -1,0 +1,2 @@
+artists	matched_artists	unique_wiki_pages	distinct_profile_name_keys	unmatched_artists	pages_scanned	wiki_artist_pages	archive_count	wiki_only_pages	output_rows	pages_per_shard	matching_method	scope
+11325	10003	10003	11302	1322	66273166	181818	19	171815	183140		full_outer_verified_artist_identity	all_supplied_archives

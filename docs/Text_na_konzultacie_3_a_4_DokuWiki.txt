@@ -1,0 +1,211 @@
+====== KONZULTÁCIA 3 – SingerBio a spracovanie veľkých dát ======
+
+**Termín podľa zadania:** 11. 11. 2026
+
+Vyhľadávač [[https://singers.beyouth.me|SingerBio]] som rozšírila o údaje z anglickej Wikipédie. Cieľom bolo spojiť údaje o tom istom interpretovi a zároveň zachovať hudobníkov a skupiny, o ktorých mám údaje iba z jedného zdroja. Pri overenej zhode tak môžem profil doplniť napríklad o hudobný žáner z Wikipédie. Odkaz na Wikipédiu z pôvodnej stránky SingerBio som pri párovaní nepoužila.
+
+===== 1. Rozšírenie pôvodného kódu a prechod na Apache Spark =====
+
+Z prvého odovzdania som použila uložené HTML profily, zoznam interpretov v ''artists.tsv'' a funkciu ''extract_artist''. V Sparku som rozdelila zoznam vstupných súborov do oddielov a na každý profil aplikovala funkciu ''read_profile''. Tá overí kontrolný súčet SHA-256, načíta HTML a pôvodným extraktorom získa meno, typ interpreta a ďalšie polia. Výpočet som spustila v lokálnom režime Sparku na jednom počítači s viacerými pracovnými vláknami.
+
+**Ukážka z kódu** – ''singerbio/spark_join.py''
+
+<code python>
+profiles = spark.createDataFrame(sc.parallelize(refs, max(1, min(len(refs), sc.defaultParallelism * 2)))
+                                 .map(read_profile), profile_schema).persist()
+</code>
+
+===== 2. Extrakcia profilov a spracovanie wiki dumpu =====
+
+Spracovala som 11 325 profilov SingerBio a [[https://dumps.wikimedia.org/other/mediawiki_content_current/enwiki/2026-10-01/xml/bzip2/|XML dump anglickej Wikipédie z 1. októbra 2026]]. Každý komprimovaný archív som spracovala ako samostatnú úlohu Sparku. Pri čítaní som najprv vytvorila zoznam wiki článkov o hudobných osobách a skupinách. Typ interpreta som určovala podľa obsahu samotného článku, napríklad zo stručného opisu, úvodného odseku alebo infoboxu. Tak som zachytila aj mená, ktoré v SingerBio chýbajú. Až pri hľadaní dvojíc som cez ''broadcast'' poskytla pracovníkom normalizované mená zo SingerBio.
+
+**Výber z archívu** – ''singerbio/wiki_candidates.py''. Funkcia vráti údaje o článku, ak v ňom nájde dostatočný dôkaz, že opisuje interpreta.
+
+<code python>
+article = extract_page(page, artists_only=True)
+</code>
+
+^ Údaj ^ Výsledok úplného behu ^
+| Počet archívov XML.bz2 | 19 |
+| Veľkosť komprimovaných archívov | 46,6 GB |
+| Prečítané elementy stránok vrátane presmerovaní a ďalších menných priestorov | 66 273 166 |
+| Wiki články, ktoré extrakcia rozpoznala ako články o hudobných osobách alebo skupinách | 181 818 |
+
+===== 3. Práca s Wikipédiou pomocou regulárnych výrazov =====
+
+V XML som regulárnymi výrazmi rozpoznala hranice stránky a vybrala jej titulok, menný priestor, ID stránky a text revízie. ID čítam z hlavičky stránky, pretože samotná revízia má vlastné ID. V texte revízie som potom hľadala wiki šablóny a polia infoboxu.
+
+**Ukážka z kódu** – ''singerbio/wiki.py''
+
+<code python>
+description = re.search(r"\{\{\s*short description\s*\|\s*([^|{}]+)", intro, re.I)
+</code>
+
+Pri článku ABBA tento výraz zo šablóny %%{{Short description|Swedish pop group}}%% zachytí opis ''Swedish pop group''. Pri extrakcii žánru funkcia ''infobox_fields'' sleduje aj vnorené odkazy a šablóny. V zápise %%[[Pop music|Pop]]%% patrí zvislá čiara odkazu, takže na jej mieste nesmie začať nové pole infoboxu.
+
+===== 4. Spojenie profilov SingerBio s Wikipédiou =====
+
+SingerBio používa identifikátor ''artist_id'' a Wikipédia používa ''wiki_page_id''. Na vyhľadanie možných dvojíc som preto vytvorila pomocný kľúč ''name_key'' z mena interpreta a titulku článku. Zjednotila som veľkosť písmen, medzery a vybrané varianty interpunkcie. Pri titulku skúšam celú podobu aj podobu bez posledného spresnenia v zátvorke. Tak môžem k menu Queen nájsť aj článok Queen (band).
+
+Prvé ľavé spojenie priradí k profilu kandidátov podľa ''name_key''. Potom overím, či článok opisuje hudobnú osobu alebo skupinu správneho typu. Pri osobe porovnám rok narodenia a pri skupine rok vzniku. Rozpor známych rokov kandidáta vyradí. Prednosť má kandidát so zhodným typom a rokom. Ak rok na jednej strane chýba, môžem prijať jediného vhodného kandidáta podľa mena a typu. Pri viacerých rovnako dobrých kandidátoch alebo pri výbere toho istého článku pre dva profily zostanú záznamy samostatné.
+
+**Výber kandidátov** – ''singerbio/spark_join.py''
+
+<code python>
+candidates = profiles.select(*identity_fields).join(by_key, "name_key", "left")
+</code>
+
+**Výsledné plné vonkajšie spojenie** – ''singerbio/spark_join.py''
+
+Rozhodnutie priradím späť k profilu podľa ''artist_id''. Iba prijatá dvojica má na strane SingerBio vyplnené ''wiki_page_id''. Potom profily spojím s celým zoznamom rozpoznaných wiki interpretov podľa tohto ID. Používam **full outer join**, aby som zachovala aj interpretov, ktorí majú záznam iba na jednej strane.
+
+<code python>
+source = profiles.join(decisions, "artist_id", "inner")
+</code>
+
+<code python>
+source.join(wiki.drop("match_keys"), "wiki_page_id", "full_outer")
+</code>
+
+V stĺpci ''row_origin'' označuje ''matched'' overenú dvojicu, ''singerbio_only'' samostatný profil a ''wiki_only'' samostatný wiki článok. Označenie ''wiki_only'' zahŕňa aj článok, pri ktorom rovnomenný profil existuje a overenie zlyhalo. V TSV sa to dá ukázať na ABBA.
+
+^ Profil ^ Porovnanie údajov ^ Výsledok ^
+| Queen | Jeden hudobný kandidát. SingerBio aj wiki článok uvádzajú skupinu založenú v roku 1970. | Pripojila som Queen (band), wiki ID 42010. Z článku som získala žánre rock a pop. |
+| ABBA | Jeden hudobný kandidát. SingerBio uvádza vznik v roku 1970, článok ABBA s wiki ID 880 uvádza rok 1972. | Vznikli dva riadky. Profil s rokom 1970 je ''singerbio_only'', článok 880 s rokom 1972 je ''wiki_only''. |
+| Dinh Gilly | Meno operného speváka sa v zozname SingerBio nenachádza. Wiki článok 20557650 má opis ''French opera singer''. | V riadku ''wiki_only'' je vyplnené ''wiki_title'' a ''wiki_page_id''. Pole ''artist_id'' zostalo prázdne. |
+
+==== 4.1. Počet unikátnych pripojených wiki stránok ====
+
+K 11 325 profilom SingerBio som **pripojila 10 003 rôznych wiki článkov**. Pokrytie profilov je **88,33 %**. Pri 8 004 dvojiciach sa zhodovali meno, hudobný typ aj rok. Pri ďalších 1 999 dvojiciach bol podľa mena a typu vhodný jediný kandidát a rok sa nedal porovnať.
+
+V metrike ''unique_wiki_pages'' počítam rôzne wiki ID len v riadkoch ''matched''. Samostatná metrika ''wiki_artist_pages'' počíta všetky rôzne wiki ID vo výsledku vrátane samostatných článkov.
+
+^ Pôvod výsledného riadka ^ Počet ^
+| ''matched'' – profil a overený wiki článok v jednom riadku | 10 003 |
+| ''singerbio_only'' – profil bez pripojeného wiki článku | 1 322 |
+| ''wiki_only'' – wiki článok bez overeného profilu | 171 815 |
+| **Výsledné TSV spolu** | **183 140** |
+
+Kontrolný súčet vychádza aj priamo zo vstupov. K 11 325 profilom pripočítam 181 818 rozpoznaných wiki článkov a odčítam 10 003 prijatých dvojíc, pretože každá zaberá jeden spoločný riadok.
+
+**Krátka ukážka na konzultácii.** Skript ''tools/over-konzultacie.ps1'' používa 6 profilov a prvých 700 stránok jedného archívu. Rozpozná 7 wiki článkov o interpretoch. V ukážkovom TSV sú 3 páry, 3 samostatné profily a 4 samostatné wiki články, spolu 10 riadkov. Medzi samostatnými článkami je Analog Brothers s wiki ID 875.
+
+Na zopakovanie ukážky po naklonovaní projektu treba do priečinka ''wikipedia'' uložiť súbor ''enwiki-2026-10-01-p10p1113635.xml.bz2''. Skript ho číta v komprimovanej podobe. [[https://dumps.wikimedia.org/other/mediawiki_content_current/enwiki/2026-10-01/xml/bzip2/enwiki-2026-10-01-p10p1113635.xml.bz2|Stiahnuť prvý archív dumpu (2,69 GB)]]
+
+==== 4.2. Zaujímavé atribúty z Wikipédie ====
+
+^ Wiki pole ^ S hodnotou medzi 10 003 pripojenými článkami ^ S hodnotou zo všetkých 181 818 wiki článkov ^ Využitie ^
+| ''wiki_genre'' | 8 482 | 104 394 | Umožňuje hľadať priamo podľa hudobného štýlu, napríklad progressive rock. |
+| ''wiki_occupation'' | 6 603 | 90 143 | Dopĺňa profesie interpreta, napríklad spevák, skladateľ alebo producent. |
+| ''wiki_years_active'' | 8 469 | 106 260 | Zachováva obdobie hudobnej činnosti vrátane prerušení. |
+| ''wiki_description'' | 9 548 | 157 798 | Stručný opis pridáva ďalšie výrazy pre textové vyhľadávanie. |
+
+Hodnoty som spočítala z vyplnených polí v ''output/consult3-full-outer/joined/part-00000.tsv''. Súhrn za celý beh je v ''output/consult3-full-outer/metrics/part-00000.tsv''.
+
+====== KONZULTÁCIA 4 – SingerBio a Lucene index ======
+
+**Termín podľa zadania:** 25. 11. 2026
+
+Z výsledného TSV som vytvorila vyhľadávací index PyLucene. Používateľ môže v jednom dopyte spojiť údaj zo SingerBio, napríklad typ interpreta, so žánrom z wiki článku. Môže tiež nájsť interpreta, ktorý má iba wiki záznam.
+
+===== 1. Hotový Spark kód a vstup pre index =====
+
+Spark spracuje uložené HTML, z wiki dumpu nezávisle vyberie články o interpretoch, overí možné dvojice a výsledok plného spojenia zapíše do piatich tabuliek TSV v kódovaní UTF-8.
+
+^ Tabuľka ^ Obsah ^
+| ''joined'' | Jeden riadok za overenú dvojicu, samostatný profil alebo samostatný wiki článok. Túto tabuľku číta PyLucene. |
+| ''candidates'' | Hudobné články, ktorých normalizovaný názov zodpovedá menu niektorého profilu, a dôkazy na overenie identity. |
+| ''metrics'' | Súhrn celého behu vrátane počtu jedinečných pripojených článkov. |
+| ''match_reasons'' | Počty výsledných riadkov podľa dôvodu rozhodnutia vrátane samostatných wiki článkov. |
+| ''archives'' | Počty prečítaných stránok a rozpoznaných článkov o hudobných interpretoch za jednotlivé archívy. |
+
+**Príklad jedného riadka.** The Alan Parsons Project má v oboch zdrojoch typ skupina a rok vzniku 1975. Vo výsledku má wiki ID 1307, dôvod ''matched_name_type_year'' a medzi hodnotami ''wiki_genre'' aj progressive rock.
+
+===== 2. Návrh a implementácia indexu pomocou PyLucene =====
+
+Index som vytvorila pomocou PyLucene 10.0.0 v Dockeri. Z každého riadka tabuľky ''joined'' vytvorím jeden dokument a pridám ho cez ''IndexWriter''. Pri profile použijem ako ''document_id'' jeho pôvodné ''artist_id''. Pre samostatný wiki článok vytvorím identifikátor z čísla stránky, napríklad ''wiki:20557650'' pre Dinh Gillyho. Text spracúva ''StandardAnalyzer'', pri presných identifikátoroch a kategóriách používam ''KeywordAnalyzer''. Výsledky textového vyhľadávania sa zoraďujú podľa BM25. Index v ''data/full-outer/lucene'' obsahuje **183 140 dokumentov**.
+
+**Ukážka z kódu** – ''singerbio/lucene_index.py''. Spoločné pole slúži na voľné hľadanie a uložený záznam na zobrazenie celého výsledku.
+
+<code python>
+doc.add(TextField("text", "\n".join(text), Field.Store.NO))
+doc.add(StoredField("record", json.dumps(row, ensure_ascii=False)))
+</code>
+
+===== 3. Zdôvodnenie jednotlivých polí indexu =====
+
+^ Typ poľa ^ Polia ^ Dôvod použitia ^
+| ''StringField'' | ''document_id'', ''artist_id'', ''wiki_page_id'', ''row_origin'', ''artist_type'', ''wiki_artist_type'', ''gender'' | Presná zhoda celého identifikátora alebo kategórie. |
+| ''TextField'' | ''name'', ''country'', ''latest_album'', ''biography'' | Hľadanie slov a fráz v pôvodných údajoch SingerBio. |
+| ''TextField'' | ''wiki_title'', ''wiki_genre'', ''wiki_occupation'', ''wiki_years_active'', ''wiki_description'' | Dopyt môžem obmedziť na konkrétny wiki atribút, napríklad na frázu v žánri. |
+| ''IntPoint'' | ''birth_year'', ''formation_year'', ''debut_year'', ''recording_span'', ''awards'' | Číselné porovnanie a filtrovanie podľa rozsahu. Chýbajúca hodnota sa nezapíše ako nula. |
+| ''TextField'' | ''text'' | Predvolené spoločné pole pre dopyt bez uvedenia názvu poľa. |
+| ''StoredField'' | ''record'' | Celý spojený riadok na zobrazenie vrátane wiki URL a dôvodu zhody. |
+
+===== 4. Zapojenie nového indexu do aplikácie =====
+
+Do príkazového rozhrania SingerBio som pridala ''lucene-index'' na zostavenie indexu a ''lucene-search'' na vyhľadávanie. Pôvodný vyhľadávač spustím príkazom ''search''. V kontajneri PyLucene v priečinku projektu tak môžem rovnaký dopyt predviesť nad oboma indexmi.
+
+<code bash>
+python -m singerbio --data-dir data/full-outer lucene-index --joined output/consult3-full-outer/joined
+python -m singerbio search 'British rock band' --limit 5
+python -m singerbio --data-dir data/full-outer lucene-search 'British rock band' --limit 5
+</code>
+
+===== 5. Porovnanie dopytov v starom a novom indexe =====
+
+Na rovnakých 11 325 profiloch SingerBio som porovnala tri verzie vyhľadávania: pôvodný TSV index (TF-IDF), PyLucene iba s údajmi zo SingerBio a PyLucene doplnené o Wikipédiu. Pri každom dopyte som hodnotila prvých päť výsledkov. Napríklad **P@5 = 3/5** znamená, že moje pravidlo splnili tri z piatich výsledkov.
+
+Štvrtý výsledok pri každom dopyte ukazuje, čo sa stane, keď v tom istom indexe s Wikipédiou vyberám iba z 10 003 profilov s potvrdeným wiki článkom (''row_origin:matched''). Pri všetkých troch dopytoch už prvých päť výsledkov túto podmienku spĺňalo, takže sa ich poradie ani P@5 nezmenili.
+
+^ Dopyt ^ Čo musel profil spĺňať podľa údajov zo SingerBio ^ Pôvodný TSV index – iba údaje zo SingerBio, všetkých 11 325 profilov ^ PyLucene – iba údaje zo SingerBio, všetkých 11 325 profilov ^ PyLucene s údajmi zo SingerBio aj z wiki – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho ^ Ten istý PyLucene index – iba 10 003 profilov SingerBio s pripojeným wiki článkom (''matched'') ^
+| ''female pop singer songwriter'' | Profil ženy, ktorej biografia obsahuje slovo „pop“ a aspoň jedno zo slov „singer“ alebo „songwriter“. | 4/5 | 5/5 | 0/5 | 0/5 |
+| ''British rock band'' | Skupina zo Spojeného kráľovstva, ktorej biografia obsahuje slovo „rock“ alebo „metal“. | 3/5 | 5/5 | 5/5 | 5/5 |
+| ''Classical composer opera symphony'' | Biografia obsahuje slovo „composer“ a aspoň jedno zo slov „classical“, „opera“, „symphony“ alebo „symphonic“. | 4/5 | 5/5 | 5/5 | 5/5 |
+
+Pri dopyte ''British rock band'' pôvodný index vrátil aj dvoch jednotlivcov, Johna Steela a Tonyho Hicksa. Obe verzie PyLucene vrátili päť britských skupín, ktoré splnili pravidlo.
+
+**Ukážka v PowerShelli.** Nasledujúce príkazy zobrazia uložené poradia pre prvé tri výsledkové stĺpce. Hviezdička pri mene označuje výsledok, ktorý splnil pravidlo.
+
+<code powershell>
+cd "$env:USERPROFILE\Desktop\VINF"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\ukaz-dopyty.ps1 -Dopyt "female pop singer songwriter"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\ukaz-dopyty.ps1 -Dopyt "British rock band"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\ukaz-dopyty.ps1 -Dopyt "Classical composer opera symphony"
+</code>
+
+Štvrtý stĺpec si môžem ukázať naživo so spusteným Dockerom. Napríklad britské rockové skupiny vyhľadám iba medzi spojenými profilmi takto:
+
+<code powershell>
+docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "row_origin:matched AND (British rock band)" --limit 5
+</code>
+
+===== 6. Typy dopytov a príklady použitia =====
+
+Nasledujúce dopyty som overila nad úplným indexom. Pri číselnom rozsahu sa započítavajú obe hranice. Prepínač ''--json'' zobrazí aj ''row_origin'', ID z oboch zdrojov a dôvod rozhodnutia.
+
+^ Typ dopytu ^ Čo overujem ^ Príklad výsledku ^
+| Boolean AND | Dokument musí spĺňať podmienku pre ID aj podmienku pre wiki žáner. | The Alan Parsons Project |
+| Boolean OR | Stačí zhoda s jedným zo zadaných ID. | Queen aj ABBA |
+| Phrase | Slová progressive a rock musia byť v poli žánru vedľa seba v tomto poradí. | Lodestar (band) a Oliver Wakeman. Oba výsledky majú pôvod ''wiki_only''. |
+| Fuzzy | V mene povoľujem jednu úpravu, takže vyhľadávanie zvládne preklep beetles. | The Beatles |
+| Range | Rok vzniku musí byť od 1970 do 1979 vrátane. | Queen, rok 1970 |
+
+<code bash>
+python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:the-alan-parsons-project AND wiki_genre:rock' --limit 1
+python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:abba OR artist_id:queen' --limit 2
+python -m singerbio --data-dir data/full-outer lucene-search 'wiki_genre:"progressive rock"' --limit 2
+python -m singerbio --data-dir data/full-outer lucene-search 'name:beetles~1' --limit 1
+python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:queen' --range formation_year 1970 1979 --limit 1
+</code>
+
+Samostatného wiki interpreta a obidva záznamy ABBA viem predviesť aj priamo podľa ich identifikátorov.
+
+<code bash>
+python -m singerbio --data-dir data/full-outer lucene-search 'row_origin:wiki_only AND wiki_page_id:20557650' --limit 1 --json
+python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:abba OR wiki_page_id:880' --limit 2 --json
+</code>
+
+===== 7. Odkaz na GitHub =====
+
+[[https://github.com/KovacsovaGabika/VINF|Aktuálny kód SingerBio na GitHube]]

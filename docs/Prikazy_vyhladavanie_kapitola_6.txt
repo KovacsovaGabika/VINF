@@ -1,0 +1,30 @@
+# SingerBio – kapitola 6: typy dopytov v PyLucene
+# Zapni Docker Desktop. Otvor PowerShell a raz spusti tento riadok:
+cd "$env:USERPROFILE\Desktop\VINF"
+
+# Každá zo šiestich ukážok má jeden samostatný príkaz. Spúšťaj ich v tom istom okne.
+# Všetky vyhľadávajú naživo v hotovom indexe v data/full-outer/lucene.
+
+# 1. AND – obe podmienky musia platiť v jednom dokumente.
+# The Alan Parsons Project má požadované ID a vo wiki žánri slovo rock.
+docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "artist_id:the-alan-parsons-project AND wiki_genre:rock" --limit 1
+
+# 2. OR – stačí jedno z dvoch ID.
+# Dostanem dva profily SingerBio: ABBA a Queen.
+docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "artist_id:abba OR artist_id:queen" --limit 2
+
+# 3. Fráza – presné spojenie slov v poli wiki_genre.
+# Lodestar (band) a Oliver Wakeman majú v žánri „progressive rock“. Skopíruj celý nasledujúci riadok aj s úvodzovkami na začiatku dopytu; prenesie frázu vcelku do kontajnera.
+'wiki_genre:"progressive rock"' | docker run --rm -i -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 xargs -0 python -m singerbio --data-dir data/full-outer lucene-search --limit 2
+
+# 4. Preklep (fuzzy) – povolím zmenu jedného písmena.
+# Zámerne zadám beetles. Vo výsledku uvidím The Beatles.
+docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "name:beetles~1" --limit 1
+
+# 5. Rozsah – rok vzniku od 1970 do 1979 vrátane.
+# Queen má formation_year 1970, takže do rozsahu patrí aj na jeho dolnej hranici.
+(docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "artist_id:queen" --range formation_year 1970 1979 --limit 1 --json | Out-String | ConvertFrom-Json) | Format-Table name, formation_year -AutoSize
+
+# 6. Dva samostatné záznamy ABBA – profil SingerBio aj článok z Wikipédie.
+# Uvidím dokument abba (singerbio_only, formation_year 1970) a dokument wiki:880 (wiki_only, wiki_identity_year 1972). Stĺpec row_origin ukáže pôvod každého riadka.
+(docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-search "artist_id:abba OR wiki_page_id:880" --limit 2 --json | Out-String | ConvertFrom-Json) | Format-Table document_id, row_origin, formation_year, wiki_identity_year -AutoSize

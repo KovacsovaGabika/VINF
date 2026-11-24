@@ -1,0 +1,444 @@
+{
+  "profile_count": 11325,
+  "sorted_artist_ids_sha256": "183abf71e285cc467cd9692c781edcdae6df0d277f23f40f688a3c529e868c77",
+  "artists_tsv_sha256": "2d7857ffa1797c50a19e3971d0bd3f8a16c272d3e4dff0bbb0c41646cee61142",
+  "engines": [
+    "tsv_smooth",
+    "pylucene_bm25"
+  ],
+  "method": "Tie isté voľné textové dopyty (OR). P@5 = počet relevantných v prvých piatich / 5. Relevantnosť hodnotia pôvodné pravidlá SingerBio 2b nad profilom a prvým odsekom biografie.",
+  "queries": [
+    {
+      "query": "female pop singer songwriter",
+      "criterion": "Osoba, žena, v biografii pop a aspoň jedno zo slov singer alebo songwriter.",
+      "relevant_in_corpus": 494,
+      "tsv_smooth": {
+        "precision_at_5": 0.8,
+        "ranking": [
+          {
+            "artist_id": "jill-barber",
+            "name": "Jill Barber",
+            "score": 0.17453123384343672,
+            "relevant": true
+          },
+          {
+            "artist_id": "yuko-nakazawa",
+            "name": "Yūko Nakazawa",
+            "score": 0.16567903221585772,
+            "relevant": true
+          },
+          {
+            "artist_id": "jimmy-pop",
+            "name": "Jimmy Pop",
+            "score": 0.16471143851653258,
+            "relevant": false
+          },
+          {
+            "artist_id": "cassadee-pope",
+            "name": "Cassadee Pope",
+            "score": 0.1616067120580425,
+            "relevant": true
+          },
+          {
+            "artist_id": "ana-carolina",
+            "name": "Ana Carolina",
+            "score": 0.16097063644804627,
+            "relevant": true
+          }
+        ]
+      },
+      "pylucene_bm25": {
+        "precision_at_5": 0.0,
+        "ranking": [
+          {
+            "artist_id": "julie-crochetiere",
+            "name": "Julie Crochetière",
+            "score": 3.896392583847046,
+            "relevant": false
+          },
+          {
+            "artist_id": "aleyna-tilki",
+            "name": "Aleyna Tilki",
+            "score": 3.8693947792053223,
+            "relevant": false
+          },
+          {
+            "artist_id": "amanda-stott",
+            "name": "Amanda Stott",
+            "score": 3.805279493331909,
+            "relevant": false
+          },
+          {
+            "artist_id": "stephanie-quayle",
+            "name": "Stephanie Quayle",
+            "score": 3.796783685684204,
+            "relevant": false
+          },
+          {
+            "artist_id": "jil-caplan",
+            "name": "Jil Caplan",
+            "score": 3.749067783355713,
+            "relevant": false
+          }
+        ]
+      },
+      "common_top5_count": 0
+    },
+    {
+      "query": "British rock band",
+      "criterion": "Skupina zo Spojeného kráľovstva, v biografii rock alebo metal.",
+      "relevant_in_corpus": 275,
+      "tsv_smooth": {
+        "precision_at_5": 0.6,
+        "ranking": [
+          {
+            "artist_id": "spider",
+            "name": "Spider",
+            "score": 0.24148195103646944,
+            "relevant": true
+          },
+          {
+            "artist_id": "john-steel",
+            "name": "John Steel",
+            "score": 0.2290459142342822,
+            "relevant": false
+          },
+          {
+            "artist_id": "trespass",
+            "name": "Trespass",
+            "score": 0.22577660276256373,
+            "relevant": true
+          },
+          {
+            "artist_id": "tony-hicks",
+            "name": "Tony Hicks",
+            "score": 0.22189838062020667,
+            "relevant": false
+          },
+          {
+            "artist_id": "the-gun",
+            "name": "The Gun",
+            "score": 0.22099062250770612,
+            "relevant": true
+          }
+        ]
+      },
+      "pylucene_bm25": {
+        "precision_at_5": 1.0,
+        "ranking": [
+          {
+            "artist_id": "spider",
+            "name": "Spider",
+            "score": 3.401768207550049,
+            "relevant": true
+          },
+          {
+            "artist_id": "oysterband",
+            "name": "Oysterband",
+            "score": 3.3557615280151367,
+            "relevant": true
+          },
+          {
+            "artist_id": "gilgamesh",
+            "name": "Gilgamesh",
+            "score": 3.083883047103882,
+            "relevant": true
+          },
+          {
+            "artist_id": "vex-red",
+            "name": "Vex Red",
+            "score": 3.015052318572998,
+            "relevant": true
+          },
+          {
+            "artist_id": "rockbitch",
+            "name": "Rockbitch",
+            "score": 2.9644360542297363,
+            "relevant": true
+          }
+        ]
+      },
+      "common_top5_count": 1
+    },
+    {
+      "query": "Classical composer opera symphony",
+      "criterion": "V biografii composer a aspoň jedno zo slov classical, opera, symphony alebo symphonic.",
+      "relevant_in_corpus": 517,
+      "tsv_smooth": {
+        "precision_at_5": 0.8,
+        "ranking": [
+          {
+            "artist_id": "leslie-adams",
+            "name": "Leslie Adams",
+            "score": 0.2316176280545367,
+            "relevant": true
+          },
+          {
+            "artist_id": "britta-bystrom",
+            "name": "Britta Byström",
+            "score": 0.22577427391736996,
+            "relevant": true
+          },
+          {
+            "artist_id": "nico-muhly",
+            "name": "Nico Muhly",
+            "score": 0.22562142130347573,
+            "relevant": true
+          },
+          {
+            "artist_id": "etienne-mehul",
+            "name": "Étienne Méhul",
+            "score": 0.1941666213530435,
+            "relevant": true
+          },
+          {
+            "artist_id": "bernard-haitink",
+            "name": "Bernard Haitink",
+            "score": 0.19328849080777125,
+            "relevant": false
+          }
+        ]
+      },
+      "pylucene_bm25": {
+        "precision_at_5": 1.0,
+        "ranking": [
+          {
+            "artist_id": "britta-bystrom",
+            "name": "Britta Byström",
+            "score": 4.523853302001953,
+            "relevant": true
+          },
+          {
+            "artist_id": "necil-kaz-m-akses",
+            "name": "Necil Kazım Akses",
+            "score": 4.455176830291748,
+            "relevant": true
+          },
+          {
+            "artist_id": "leslie-adams",
+            "name": "Leslie Adams",
+            "score": 3.6756820678710938,
+            "relevant": true
+          },
+          {
+            "artist_id": "johan-de-meij",
+            "name": "Johan de Meij",
+            "score": 3.4831902980804443,
+            "relevant": true
+          },
+          {
+            "artist_id": "nico-muhly",
+            "name": "Nico Muhly",
+            "score": 3.3968605995178223,
+            "relevant": true
+          }
+        ]
+      },
+      "common_top5_count": 3
+    }
+  ],
+  "profiles_with_wikipedia": 10003,
+  "lucene_documents": 183140,
+  "wiki_only_documents": 171815,
+  "evaluation_scope": "singerbio_profiles_only",
+  "matching_method": "full_outer_verified_artist_identity",
+  "lucene_examples": [
+    {
+      "type": "Boolean AND",
+      "difference": "TSV pripúšťa aj jediný výraz. Lucene vyžaduje oba.",
+      "tsv_query": "rock opera",
+      "lucene_query": "rock AND opera",
+      "inclusive_ranges": [],
+      "tsv_hits": [
+        {
+          "artist_id": "robert-cambert",
+          "name": "Robert Cambert",
+          "birth_year": "1627"
+        },
+        {
+          "artist_id": "beggars-opera",
+          "name": "Beggars Opera",
+          "birth_year": ""
+        },
+        {
+          "artist_id": "carlo-coccia",
+          "name": "Carlo Coccia",
+          "birth_year": "1782"
+        }
+      ],
+      "lucene_hits": [
+        {
+          "artist_id": "beggars-opera",
+          "name": "Beggars Opera",
+          "birth_year": ""
+        },
+        {
+          "artist_id": "the-protomen",
+          "name": "The Protomen",
+          "birth_year": ""
+        },
+        {
+          "artist_id": "almendra",
+          "name": "Almendra",
+          "birth_year": ""
+        }
+      ]
+    },
+    {
+      "type": "Boolean OR",
+      "difference": "Oba indexy pripúšťajú aspoň jeden výraz.",
+      "tsv_query": "soprano contralto",
+      "lucene_query": "soprano OR contralto",
+      "inclusive_ranges": [],
+      "tsv_hits": [
+        {
+          "artist_id": "soprano",
+          "name": "Soprano",
+          "birth_year": "1978"
+        },
+        {
+          "artist_id": "ronnie-gilbert",
+          "name": "Ronnie Gilbert",
+          "birth_year": "1926"
+        },
+        {
+          "artist_id": "lynn-hilary",
+          "name": "Lynn Hilary",
+          "birth_year": "1982"
+        }
+      ],
+      "lucene_hits": [
+        {
+          "artist_id": "patricia-petibon",
+          "name": "Patricia Petibon",
+          "birth_year": "1970"
+        },
+        {
+          "artist_id": "sonya-yoncheva",
+          "name": "Sonya Yoncheva",
+          "birth_year": "1981"
+        },
+        {
+          "artist_id": "irene-theorin",
+          "name": "Iréne Theorin",
+          "birth_year": "1963"
+        }
+      ]
+    },
+    {
+      "type": "Phrase",
+      "difference": "Lucene vyžaduje súvislú frázu v biografii.",
+      "tsv_query": "rock band",
+      "lucene_query": "biography:\"rock band\"",
+      "inclusive_ranges": [],
+      "tsv_hits": [
+        {
+          "artist_id": "birth-control",
+          "name": "Birth Control",
+          "birth_year": ""
+        },
+        {
+          "artist_id": "eloy",
+          "name": "Eloy",
+          "birth_year": ""
+        },
+        {
+          "artist_id": "john-steel",
+          "name": "John Steel",
+          "birth_year": "1941"
+        }
+      ],
+      "lucene_hits": [
+        {
+          "artist_id": "ed-king",
+          "name": "Ed King",
+          "birth_year": "1949"
+        },
+        {
+          "artist_id": "zach-hill",
+          "name": "Zach Hill",
+          "birth_year": "1979"
+        },
+        {
+          "artist_id": "leaf-hound",
+          "name": "Leaf Hound",
+          "birth_year": ""
+        }
+      ]
+    },
+    {
+      "type": "Fuzzy",
+      "difference": "Lucene pripustí jednu úpravu v tokene mena.",
+      "tsv_query": "beetles",
+      "lucene_query": "name:beetles~1",
+      "inclusive_ranges": [],
+      "tsv_hits": [
+        {
+          "artist_id": "datsik",
+          "name": "Datsik",
+          "birth_year": "1988"
+        },
+        {
+          "artist_id": "ramones",
+          "name": "Ramones",
+          "birth_year": ""
+        }
+      ],
+      "lucene_hits": [
+        {
+          "artist_id": "the-beatles",
+          "name": "The Beatles",
+          "birth_year": ""
+        }
+      ]
+    },
+    {
+      "type": "Range",
+      "difference": "TSV podporuje jediný presný rok. Uvádzame text bez vekového filtra. Lucene vynúti uzavretý rozsah rokov narodenia.",
+      "tsv_query": "singer",
+      "lucene_query": "singer",
+      "inclusive_ranges": [
+        [
+          "birth_year",
+          1980,
+          1989
+        ]
+      ],
+      "tsv_hits": [
+        {
+          "artist_id": "billy-guy",
+          "name": "Billy Guy",
+          "birth_year": "1936"
+        },
+        {
+          "artist_id": "sharon-redd",
+          "name": "Sharon Redd",
+          "birth_year": "1945"
+        },
+        {
+          "artist_id": "emre-ayd-n",
+          "name": "Emre Aydın",
+          "birth_year": "1981"
+        }
+      ],
+      "lucene_hits": [
+        {
+          "artist_id": "konshens",
+          "name": "Konshens",
+          "birth_year": "1985"
+        },
+        {
+          "artist_id": "galena",
+          "name": "Galena",
+          "birth_year": "1985"
+        },
+        {
+          "artist_id": "lisa-lambe",
+          "name": "Lisa Lambe",
+          "birth_year": "1983"
+        }
+      ]
+    }
+  ],
+  "variant": "spark_joined_index"
+}

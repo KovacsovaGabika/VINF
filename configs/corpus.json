@@ -1,0 +1,13 @@
+{
+  "source_origin": "https://singers.beyouth.me",
+  "rules_version": 1,
+  "delay_seconds": 1,
+  "target_bytes": 7000000000,
+  "contact": "VINF university course project; local student operator",
+  "seed_urls": [
+    "https://singers.beyouth.me/artist/madonna",
+    "https://singers.beyouth.me/artist/eminem",
+    "https://singers.beyouth.me/artist/taylor-swift",
+    "https://singers.beyouth.me/artist/wolfgang-amadeus-mozart"
+  ]
+}

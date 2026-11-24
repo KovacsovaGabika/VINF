@@ -1,0 +1,5 @@
+# Kontrolné súčty uložených HTML sa počítajú z pôvodných bajtov.
+*.html -text
+# TSV a slovník tokenizéra sa tiež overujú podľa odtlačku súboru.
+*.tsv -text
+assets/tokenizer_cache/* -text

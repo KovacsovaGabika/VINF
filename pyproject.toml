@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "singerbio-html-crawler"
+version = "0.2.0"
+description = "Extrakcia profilov SingerBio pomocou REGEX a vyhľadávanie cez vlastný TSV index TF-IDF"
+requires-python = ">=3.12"
+dependencies = ["requests==2.34.2", "tiktoken==0.14.0"]
+
+[project.optional-dependencies]
+test = ["pytest==9.1.1"]
+
+[project.scripts]
+singerbio = "singerbio.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["singerbio*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
