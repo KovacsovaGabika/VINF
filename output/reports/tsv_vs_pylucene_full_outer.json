@@ -51,33 +51,33 @@
         "precision_at_5": 0.0,
         "ranking": [
           {
-            "artist_id": "julie-crochetiere",
-            "name": "Julie Crochetière",
-            "score": 3.896392583847046,
-            "relevant": false
-          },
-          {
             "artist_id": "aleyna-tilki",
             "name": "Aleyna Tilki",
-            "score": 3.8693947792053223,
+            "score": 4.228758811950684,
             "relevant": false
           },
           {
-            "artist_id": "amanda-stott",
-            "name": "Amanda Stott",
-            "score": 3.805279493331909,
+            "artist_id": "julie-crochetiere",
+            "name": "Julie Crochetière",
+            "score": 4.150052070617676,
             "relevant": false
           },
           {
-            "artist_id": "stephanie-quayle",
-            "name": "Stephanie Quayle",
-            "score": 3.796783685684204,
+            "artist_id": "sonja-herholdt",
+            "name": "Sonja Herholdt",
+            "score": 4.034169673919678,
             "relevant": false
           },
           {
             "artist_id": "jil-caplan",
             "name": "Jil Caplan",
-            "score": 3.749067783355713,
+            "score": 4.0029520988464355,
+            "relevant": false
+          },
+          {
+            "artist_id": "stephanie-quayle",
+            "name": "Stephanie Quayle",
+            "score": 4.0029520988464355,
             "relevant": false
           }
         ]
@@ -127,33 +127,33 @@
         "precision_at_5": 1.0,
         "ranking": [
           {
-            "artist_id": "spider",
-            "name": "Spider",
-            "score": 3.401768207550049,
-            "relevant": true
-          },
-          {
             "artist_id": "oysterband",
             "name": "Oysterband",
-            "score": 3.3557615280151367,
+            "score": 3.6216776371002197,
             "relevant": true
           },
           {
-            "artist_id": "gilgamesh",
-            "name": "Gilgamesh",
-            "score": 3.083883047103882,
+            "artist_id": "spider",
+            "name": "Spider",
+            "score": 3.317387342453003,
             "relevant": true
           },
           {
             "artist_id": "vex-red",
             "name": "Vex Red",
-            "score": 3.015052318572998,
+            "score": 3.3122763633728027,
             "relevant": true
           },
           {
-            "artist_id": "rockbitch",
-            "name": "Rockbitch",
-            "score": 2.9644360542297363,
+            "artist_id": "django-django",
+            "name": "Django Django",
+            "score": 3.250551223754883,
+            "relevant": true
+          },
+          {
+            "artist_id": "gilgamesh",
+            "name": "Gilgamesh",
+            "score": 3.216456890106201,
             "relevant": true
           }
         ]
@@ -200,41 +200,41 @@
         ]
       },
       "pylucene_bm25": {
-        "precision_at_5": 1.0,
+        "precision_at_5": 0.8,
         "ranking": [
           {
             "artist_id": "britta-bystrom",
             "name": "Britta Byström",
-            "score": 4.523853302001953,
+            "score": 4.92573881149292,
             "relevant": true
           },
           {
             "artist_id": "necil-kaz-m-akses",
             "name": "Necil Kazım Akses",
-            "score": 4.455176830291748,
+            "score": 4.876652240753174,
             "relevant": true
           },
           {
             "artist_id": "leslie-adams",
             "name": "Leslie Adams",
-            "score": 3.6756820678710938,
+            "score": 3.9177041053771973,
             "relevant": true
           },
           {
             "artist_id": "johan-de-meij",
             "name": "Johan de Meij",
-            "score": 3.4831902980804443,
+            "score": 3.7349185943603516,
             "relevant": true
           },
           {
-            "artist_id": "nico-muhly",
-            "name": "Nico Muhly",
-            "score": 3.3968605995178223,
-            "relevant": true
+            "artist_id": "ferdinand-hiller",
+            "name": "Ferdinand Hiller",
+            "score": 3.7027547359466553,
+            "relevant": false
           }
         ]
       },
-      "common_top5_count": 3
+      "common_top5_count": 2
     }
   ],
   "profiles_with_wikipedia": 10003,
@@ -314,14 +314,14 @@
           "birth_year": "1970"
         },
         {
-          "artist_id": "sonya-yoncheva",
-          "name": "Sonya Yoncheva",
-          "birth_year": "1981"
-        },
-        {
           "artist_id": "irene-theorin",
           "name": "Iréne Theorin",
           "birth_year": "1963"
+        },
+        {
+          "artist_id": "sonya-yoncheva",
+          "name": "Sonya Yoncheva",
+          "birth_year": "1981"
         }
       ]
     },
@@ -423,19 +423,19 @@
       ],
       "lucene_hits": [
         {
-          "artist_id": "konshens",
-          "name": "Konshens",
-          "birth_year": "1985"
-        },
-        {
-          "artist_id": "galena",
-          "name": "Galena",
-          "birth_year": "1985"
-        },
-        {
           "artist_id": "lisa-lambe",
           "name": "Lisa Lambe",
           "birth_year": "1983"
+        },
+        {
+          "artist_id": "carina-dahl",
+          "name": "Carina Dahl",
+          "birth_year": "1985"
+        },
+        {
+          "artist_id": "konshens",
+          "name": "Konshens",
+          "birth_year": "1985"
         }
       ]
     }

@@ -27,6 +27,11 @@ WIKI_LABELS = {
     "wiki_occupation": "Rozlišuje napríklad speváka, skladateľa a producenta.",
     "wiki_years_active": "Zachováva obdobia hudobnej činnosti.",
     "wiki_description": "Poskytuje krátky opis pri vyhľadávaní a kontrole identity.",
+    "wiki_instruments": "Hudobné nástroje a spev uvedené v infoboxe.",
+    "wiki_father_name": "Meno otca výslovne označeného v infoboxe.",
+    "wiki_mother_name": "Meno matky výslovne označenej v infoboxe.",
+    "wiki_partners": "Manželia, manželky a partneri s dostupnými údajmi o vzťahu.",
+    "wiki_birth_name": "Rodné meno interpreta uvedené v infoboxe.",
 }
 ORIGINS = ("matched", "singerbio_only", "wiki_only")
 EXAMPLE_TITLES = {"matched": "The Alan Parsons Project", "singerbio_only": "ABBA",

@@ -19,13 +19,13 @@ Z oboch indexov sa hodnotilo 11 325 profilov SingerBio. K 10 003 z nich Spark pr
 |---|---:|---:|---:|
 | `female pop singer songwriter` | 4/5 | 0/5 | 0/5 |
 | `British rock band` | 3/5 | 5/5 | 1/5 |
-| `Classical composer opera symphony` | 4/5 | 5/5 | 3/5 |
+| `Classical composer opera symphony` | 4/5 | 4/5 | 2/5 |
 
 | Dopyt | Prvé tri výsledky v PyLucene s wiki | Zmeny v prvej pätici po pridaní wiki polí |
 |---|---|---|
-| `female pop singer songwriter` | Julie Crochetière, Aleyna Tilki, Amanda Stott | Nové v prvej pätici (Julie Crochetière, Aleyna Tilki, Amanda Stott, Stephanie Quayle, Jil Caplan). |
-| `British rock band` | Spider, Oysterband, Gilgamesh | Nové v prvej pätici (Oysterband, Gilgamesh, Vex Red, Rockbitch). |
-| `Classical composer opera symphony` | Britta Byström, Necil Kazım Akses, Leslie Adams | Nové v prvej pätici (Necil Kazım Akses, Johan de Meij). |
+| `female pop singer songwriter` | Aleyna Tilki, Julie Crochetière, Sonja Herholdt | Nové v prvej pätici (Aleyna Tilki, Julie Crochetière, Sonja Herholdt, Jil Caplan, Stephanie Quayle). |
+| `British rock band` | Oysterband, Spider, Vex Red | Nové v prvej pätici (Oysterband, Vex Red, Django Django, Gilgamesh). |
+| `Classical composer opera symphony` | Britta Byström, Necil Kazım Akses, Leslie Adams | Nové v prvej pätici (Necil Kazım Akses, Johan de Meij, Ferdinand Hiller). |
 <!-- koniec-vysledkov-full-outer -->
 
 <!-- vysledky-spojeneho-indexu -->

@@ -48,5 +48,10 @@ Porovnám normalizované meno s názvom článku. Ak má titul na konci upresnen
 | `wiki_occupation` | Rozlišuje napríklad speváka, skladateľa a producenta. | 90 143 |
 | `wiki_years_active` | Zachováva obdobia hudobnej činnosti. | 106 260 |
 | `wiki_description` | Poskytuje krátky opis pri vyhľadávaní a kontrole identity. | 157 798 |
+| `wiki_instruments` | Hudobné nástroje a spev uvedené v infoboxe. | 47 979 |
+| `wiki_father_name` | Meno otca výslovne označeného v infoboxe. | 1 654 |
+| `wiki_mother_name` | Meno matky výslovne označenej v infoboxe. | 1 120 |
+| `wiki_partners` | Manželia, manželky a partneri s dostupnými údajmi o vzťahu. | 14 512 |
+| `wiki_birth_name` | Rodné meno interpreta uvedené v infoboxe. | 54 232 |
 
 Každé wiki ID vo výsledku sa počíta najviac raz. Prázdne pole znamená, že podporovaný vzor hodnotu nezískal. Tabuľka `joined` obsahuje výsledné riadky, v `candidates` sú stránky s názvovým kľúčom zhodným s niektorým vstupným profilom. V `metrics` sú súhrny, v `archives` počty po archívoch a v `match_reasons` počty podľa výsledku. Wiki interpret s iným umeleckým menom môže zostať samostatným záznamom.

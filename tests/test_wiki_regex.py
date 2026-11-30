@@ -3,6 +3,7 @@ import bz2
 from pathlib import Path
 import tempfile
 import unittest
+from xml.sax.saxutils import escape
 
 from singerbio.wiki import extract_page, main_title, wiki_pages, wiki_revision_text
 
@@ -14,6 +15,91 @@ def article(title, revision, page_id=b"<id>17</id>", before_revision=b""):
 
 
 class MediaWikiRegexTests(unittest.TestCase):
+    def test_musical_career_and_family_in_the_subject_infobox(self):
+        markup = """{{Short description|American singer (born 1992)}}
+{{Infobox person
+| birth_name = Destiny Hope Cyrus<!--note-->
+| parents = {{ubl|[[Tish Cyrus]] {{small|(mother)}}|[[Billy Ray Cyrus]] (father)}}
+| spouse = {{plainlist|
+* {{marriage|[[Liam Hemsworth]]|2018|2020|end=divorce}}
+* {{Marriage|1=[[Maxx Morando]]|2=2026}}
+}}
+| partner = [[Example Partner|Alex Example]] <small>(2010; separated 2012)</small>
+| module = {{Infobox musical artist|embed=yes
+| instruments = {{hlist|Vocals|[[acoustic guitar|guitar]]|piano}}<ref>{{cite web|title=A}}</ref>
+}}
+}}
+==Other musicians==
+{{Infobox person|birth_name=Somebody Else|father=Unrelated}}"""
+        row = extract_page(article(b"Miley Cyrus", b"<text>" + escape(markup).encode() + b"</text>"),
+                           artists_only=True)
+        self.assertEqual(row["wiki_instruments"], "Vocals; guitar; piano")
+        self.assertEqual(row["wiki_birth_name"], "Destiny Hope Cyrus")
+        self.assertEqual(row["wiki_father_name"], "Billy Ray Cyrus")
+        self.assertEqual(row["wiki_mother_name"], "Tish Cyrus")
+        self.assertEqual(row["wiki_partners"], "spouse: Liam Hemsworth (2018–2020); "
+                         "spouse: Maxx Morando (2026); partner: Alex Example (2010; separated 2012)")
+        self.assertEqual((row["wiki_artist_type"], row["wiki_identity_year"]), ("person", 1992))
+
+    def test_unlabelled_parents_and_other_people_are_not_attributed(self):
+        markup = """{{Infobox musical artist
+| parents = {{ubl|[[First Person]]|[[Second Person]]}}
+| module = {{Infobox person|birth_name=Other Name|partner=X|instrument=harp}}
+| module2 = {{Infobox person|child=yes|name=Another Subject|father=Another Father}}
+}}
+== Family ==
+{{Infobox person|father=Other Father|mother=Other Mother|instrument=violin}}"""
+        row = extract_page(article(b"Artist", b"<text>" + escape(markup).encode() + b"</text>"))
+        for key in ("wiki_father_name", "wiki_mother_name", "wiki_birth_name", "wiki_partners", "wiki_instruments"):
+            self.assertIsNone(row[key])
+
+    def test_same_subject_child_person_extends_musical_infobox(self):
+        markup = """{{Infobox musical artist
+| instrument = Guitar
+| module = {{Infobox person|child=yes
+| children = 4
+| father = [[Woody Guthrie]]
+| mother = [[Marjorie Guthrie|Marjorie Mazia]]
+}}
+}}"""
+        row = extract_page(article(b"Arlo Guthrie", b"<text>" + escape(markup).encode() + b"</text>"))
+        self.assertEqual(row["wiki_father_name"], "Woody Guthrie")
+        self.assertEqual(row["wiki_mother_name"], "Marjorie Mazia")
+        self.assertEqual(row["wiki_instruments"], "Guitar")
+
+    def test_direct_parent_fields_and_nested_marriage_dates(self):
+        markup = """{{Infobox musician
+|father = [[Tim Smith (musician)|Tim Smith]]
+|mother = [[Ann Smith]]
+|instrument = Guitar, drums<br />piano
+|spouses = {{marriage|First|{{start date|1981|2|3}}|{{end date|1991|1|17}}}}{{marriage|Second|2000}}
+}}"""
+        row = extract_page(article(b"Artist", b"<text>" + escape(markup).encode() + b"</text>"))
+        self.assertEqual(row["wiki_father_name"], "Tim Smith")
+        self.assertEqual(row["wiki_mother_name"], "Ann Smith")
+        self.assertEqual(row["wiki_instruments"], "Guitar; drums; piano")
+        self.assertEqual(row["wiki_partners"], "spouse: First (1981-02-03–1991-01-17); spouse: Second (2000)")
+
+    def test_real_dump_relationship_formats_and_anonymous_partners(self):
+        markup = """{{Infobox person
+| spouse = {{ubl|{{marriage|{{ill|Helene Nahowski|de|Helene Berg}}<br />|1911}}
+                |{{marriage|Unknown|2020}}}}
+| partner = Maxx Morando ({{abbr|eng.|engaged}} 2025)
+| parents = Father: [[Dallin H. Oaks]] <small>(born 1932)</small><br />Mother: June Dixon (1933–1998)
+| birth_name = {{lang|fr|Marie Duval}}
+}}"""
+        row = extract_page(article(b"Artist", b"<text>" + escape(markup).encode() + b"</text>"))
+        self.assertEqual(row["wiki_father_name"], "Dallin H. Oaks")
+        self.assertEqual(row["wiki_mother_name"], "June Dixon")
+        self.assertEqual(row["wiki_birth_name"], "Marie Duval")
+        self.assertEqual(row["wiki_partners"], "spouse: Helene Nahowski (1911); partner: Maxx Morando (engaged 2025)")
+        markup = """{{Infobox person|parents=Gloria Rodríguez (mother)
+                    Tomás Quintana (father)|spouse=Marie Claude<br><small>(m. January – July 1970)</small>}}"""
+        row = extract_page(article(b"Artist", b"<text>" + escape(markup).encode() + b"</text>"))
+        self.assertEqual(row["wiki_mother_name"], "Gloria Rodríguez")
+        self.assertEqual(row["wiki_father_name"], "Tomás Quintana")
+        self.assertEqual(row["wiki_partners"], "spouse: Marie Claude (m. January – July 1970)")
+
     def test_title_id_entities_and_direct_revision_text(self):
         title = b"Rock &amp;amp; Roll &#x266B;"
         raw = article(title, b"<id>921</id><contributor><id>207</id></contributor>"

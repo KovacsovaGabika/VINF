@@ -62,6 +62,7 @@ def parser():
     lucene_search.add_argument("--range", nargs=3, action="append", default=[], metavar=("FIELD", "MIN", "MAX"),
                                help="Inclusive integer range, e.g. --range debut_year 1970 1980")
     lucene_search.add_argument("--json", action="store_true")
+    commands.add_parser("lucene-ui", help="Open the interactive Slovak artist search")
     stats = commands.add_parser("stats", help="Show corpus/index statistics")
     stats.add_argument("--tokens", action="store_true", help="Count cl100k_base tokens of the exact indexed text")
     stats.add_argument("--verify-html", action="store_true", help="Additionally rerun the legacy full HTML audit")
@@ -150,10 +151,13 @@ def main(argv=None):
             from .lucene_index import build_lucene
             index_dir = (args.data_dir if custom_data else args.data_dir / "full-outer") / "lucene"
             result = build_lucene(args.joined, index_dir)
-        elif args.command == "lucene-search":
+        elif args.command in {"lucene-search", "lucene-ui"}:
             from .lucene_index import LuceneSearch, default_search_index
             index_dir = args.data_dir / "lucene" if custom_data else default_search_index(args.data_dir)
             with LuceneSearch(index_dir) as engine:
+                if args.command == "lucene-ui":
+                    from .search_ui import run_ui
+                    return run_ui(engine)
                 hits = engine.search(args.query, args.limit, args.born_from, args.born_to, args.range)
             if args.json:
                 print(json.dumps(hits, ensure_ascii=False, indent=2))
@@ -165,7 +169,7 @@ def main(argv=None):
                     identifier = hit.get("document_id") or hit["artist_id"]
                     print(f"{rank}. {name} [{identifier}]  BM25={hit['score']:.4f}")
                     if hit.get("wiki_url"):
-                        print(f"   {hit.get('wiki_genre') or ''}  {hit['wiki_url']}".rstrip())
+                        print(f"   {hit.get('genre') or ''}  {hit['wiki_url']}".rstrip())
             return 0
         elif args.command == "compare":
             rows = compare_queries(args.data_dir, args.query or DEFAULT_QUERIES, args.limit)

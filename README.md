@@ -1,8 +1,31 @@
-# SingerBio · konzultácie 3 a 4
+# SingerBio · vyhľadávač hudobných interpretov
 
 SingerBio spája uložené profily hudobných interpretov s článkami anglickej Wikipédie. Spark vytvorí samostatnú tabuľku pre každý zdroj, overí zhodné identity a použije plné vonkajšie spojenie. Do výsledného TSV a vyhľadávania v PyLucene sa tak dostanú aj hudobníci a skupiny objavení iba na Wikipédii.
 
-[Scenár konzultácie](docs/SCENAR_KONZULTACIE.md) · [Ťahák na tlač](output/pdf/Tahak_na_konzultacie.pdf) · [Text k odovzdaniu](docs/Text_na_konzultacie_3_a_4.md) · [Word](docs/Text_na_konzultacie_3_a_4_full_outer.docx) · [DokuWiki verzia](docs/Text_na_konzultacie_3_a_4_DokuWiki.txt)
+**Konzultácia 5 a odovzdanie 2** majú samostatné texty na skopírovanie do DokuWiki. [Konzultácia 5 – evaluácia](docs/Konzultacia_5_DokuWiki.txt) · [Odovzdanie druhej časti projektu](docs/Odovzdanie_2_DokuWiki.txt)
+
+Ku konzultáciám 3 a 4 je dostupný [scenár](docs/SCENAR_KONZULTACIE.md), [ťahák na tlač](output/pdf/Tahak_na_konzultacie.pdf) a text vo formáte [Markdown](docs/Text_na_konzultacie_3_a_4.md), [Word](docs/Text_na_konzultacie_3_a_4_full_outer.docx) aj [DokuWiki](docs/Text_na_konzultacie_3_a_4_DokuWiki.txt).
+
+## Interaktívny vyhľadávač v PowerShelli
+
+Spusti Docker Desktop, otvor PowerShell v priečinku projektu a spusti program:
+
+```powershell
+.\Vyhladavac.ps1
+```
+
+Na úvodnej obrazovke sú všetky polia očíslované od 1 do 20. Zadaj číslo poľa a potom hľadaný výraz. Každý vstup potvrď klávesom Enter.
+
+| Čo chceš nájsť | Postup |
+|---|---|
+| Interpreta podľa mena | Zadaj `1` a potom `Queen`. |
+| Slová v celom profile | Napíš rovno `jazz piano` alebo vyber pole `2` a zadaj tieto slová. Výsledok musí obsahovať obe slová. |
+| Interpretov podľa nástroja | Zadaj `3` a potom `guitar`. |
+| Skupiny podľa krajiny aj roku vzniku | Zadaj `/filtre`. Vyber `12` a napíš `skupina`, vyber `13` a napíš `Finland`, potom vyber `10` a napíš `1990–1999`. Keď sa program opäť opýta na číslo poľa, stlač Enter. |
+
+Príkaz `/pole` znova zobrazí očíslovaný zoznam. Rovnaké čísla fungujú aj pri kombinovaní cez `/filtre`. Pri voľbe `11` uvidíš zápisy ako `genre:rock` a `name:"Linkin Park"` aj logické operátory `AND`, `OR` a `NOT`. Počas zadávania dopytu zoznam znova otvoríš cez `/pomoc`. Detail prvého výsledku otvoríš cez `/1`, na listovanie slúžia `/dalej` a `/spat`. Program zavrieš cez `/koniec`.
+
+Program používa index v `data/full-outer/lucene`. Pri čerstvom klone ho najskôr vytvor príkazom `lucene-index` uvedeným nižšie.
 
 ## Ako si sama overím výsledok
 
@@ -26,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\over-konzultacie.ps1
 
 | Čo v ukážke sledujem | Čo vyjde |
 |---|---|
-| Zhodné meno, typ a rok | The Alan Parsons Project má rok 1975 v oboch zdrojoch. Výsledný riadok má wiki ID 1307 a v poli `wiki_genre` aj rock. |
+| Zhodné meno, typ a rok | The Alan Parsons Project má rok 1975 v oboch zdrojoch. Riadok TSV má wiki ID 1307 a v stĺpci `wiki_genre` aj rock. V PyLucene ho nájdeš dopytom `genre:rock`. |
 | Zachovanie článku bez pôvodného profilu | Analog Brothers má wiki ID 875, typ `group` a pôvod `wiki_only`. Jeho názov chýba aj v úplnom zozname mien SingerBio. |
 | Rozpor v roku vzniku | SingerBio uvádza pri ABBA rok 1970, wiki článok 880 uvádza 1972. Uložia sa dva samostatné riadky. |
 | Výsledné počty | Zo 6 profilov a 7 hudobných článkov vzniknú 3 páry. TSV má 10 riadkov a index 10 dokumentov. |
@@ -46,6 +69,7 @@ $riadky | Group-Object row_origin | Select-Object Name,Count
 2. Pracovníci prejdú jednotlivé komprimované archívy. V hlavnom mennom priestore Wiki vyberú články o hudobných osobách a skupinách podľa dôkazov z ich vlastného obsahu. Pri výbere môžu objaviť aj úplne nové mená. Hotové časti ukladajú do verziovanej vyrovnávacej pamäte. [Výber článkov](singerbio/wiki_candidates.py) · [MediaWiki XML](singerbio/wiki.py)
 3. Pri hľadaní párov program porovná meno profilu s titulkom článku aj s variantom bez záverečnej zátvorky. Overí typ a dostupný rok narodenia alebo vzniku. Rozdielne známe roky vyradia kandidáta. Nejednoznačné zhody zostanú samostatné. URL z profilu SingerBio pri rozhodovaní nepoužíva. [Overenie identity](singerbio/identity.py)
 4. Profil nesie wiki ID až po prijatí zhody. Spark robí `full_outer` podľa tohto ID proti všetkým rozpoznaným wiki interpretom. V riadku s pôvodom `wiki_only` zostávajú stĺpce SingerBio prázdne. V riadku `singerbio_only` zostávajú prázdne wiki polia. [Spark join a metriky](singerbio/spark_join.py)
+5. PyLucene uloží meno, typ a príslušný rok do spoločných polí `name`, `artist_type`, `birth_year` alebo `formation_year`. Pri každom poli má prednosť dostupná wiki hodnota. Z infoboxu môžeš vyhľadať aj nástroje (`instruments`), otca (`father_name`), matku (`mother_name`), partnerov (`partners`) a rodné meno (`birth_name`). Obe zdrojové verzie údajov zostanú dostupné v TSV na kontrolu párovania. [Vyhľadávanie v PyLucene](docs/LUCENE.md)
 
 `wiki_only` znamená, že sa pre článok v danom behu nepodarilo overiť partnera. Príčinou môže byť chýbajúci profil, rozdielne umelecké meno alebo rozpor pri overení. Výber wiki interpretov závisí od pokrytia anglických regexových pravidiel.
 

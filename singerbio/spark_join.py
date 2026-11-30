@@ -100,7 +100,8 @@ def run(args):
         if wiki.groupBy("wiki_page_id").count().where("count > 1").take(1):
             raise ValueError("Repeated Wikipedia page ID. Check the input archives for overlap.")
         candidates_by_name = wiki.select(F.explode("match_keys").alias("name_key"), *ARTICLE_FIELDS)
-        by_key = candidates_by_name.groupBy("name_key").agg(F.collect_list(F.struct(*ARTICLE_FIELDS)).alias("candidates"))
+        match_fields = ("wiki_page_id", "wiki_title", *EVIDENCE_FIELDS)
+        by_key = candidates_by_name.groupBy("name_key").agg(F.collect_list(F.struct(*match_fields)).alias("candidates"))
         identity_fields = ["artist_id", "name", "artist_type", "birth_year", "formation_year", "country", "name_key"]
         candidates = profiles.select(*identity_fields).join(by_key, "name_key", "left")
         decisions = spark.createDataFrame(candidates.rdd.map(resolve_row),

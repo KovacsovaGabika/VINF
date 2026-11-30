@@ -85,15 +85,15 @@ function Find-Artist($query) {
     if ($LASTEXITCODE -ne 0) { throw "Zlyhal dopyt: $query" }
     foreach ($hit in (ConvertFrom-Json -InputObject ($json -join "`n"))) { $hit }
 }
-$rock = @(Find-Artist 'artist_id:the-alan-parsons-project AND wiki_genre:rock')
+$rock = @(Find-Artist 'artist_id:the-alan-parsons-project AND genre:rock')
 $profile = @(Find-Artist 'artist_id:abba')
-$disco = @(Find-Artist 'artist_id:abba AND wiki_genre:disco')
+$disco = @(Find-Artist 'artist_id:abba AND genre:disco')
 if ($rock.Count -ne 1 -or $rock[0].wiki_page_id -ne 1307 -or $rock[0].artist_id -ne $band.artist_id -or
     $profile.Count -ne 1 -or $profile[0].artist_id -ne 'abba' -or $disco.Count -ne 0) {
     throw 'Dopyty nevratili ocakavane vysledky pre The Alan Parsons Project a ABBA.'
 }
 $standalone = @(Find-Artist 'row_origin:wiki_only AND wiki_page_id:875')
-if ($standalone.Count -ne 1 -or $standalone[0].document_id -ne 'wiki:875' -or $standalone[0].wiki_title -ne 'Analog Brothers' -or $standalone[0].artist_id) {
+if ($standalone.Count -ne 1 -or $standalone[0].document_id -ne 'wiki:875' -or $standalone[0].name -ne 'Analog Brothers' -or $standalone[0].artist_id) {
     throw 'Index musi umoznit najst samotny wiki clanok Analog Brothers.'
 }
 Write-Host 'OK: v indexe sa daju vyhladat spojeny profil The Alan Parsons Project aj samostatny wiki clanok Analog Brothers.'

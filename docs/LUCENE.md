@@ -25,15 +25,21 @@ Indexovač prijíma adresár s časťami `part-*.tsv` alebo jeden TSV súbor s h
 | Pole | Typ a dôvod |
 |---|---|
 | `document_id`, `artist_id`, `wiki_page_id` | `StringField` s presnou zhodou. Dokument s profilom používa ako `document_id` pôvodné `artist_id`. Pri samostatnom wiki článku má `document_id` tvar `wiki:880`, `artist_id` zostáva prázdne a `wiki_page_id` je číslo stránky. |
-| `row_origin`, `wiki_artist_type` | `StringField`. Prvé pole rozlišuje `matched`, `singerbio_only` a `wiki_only`. Druhé umožňuje vybrať osoby alebo skupiny podľa dôkazu zo samotnej Wikipédie. |
-| `artist_type`, `gender` | `StringField`. Ide o jednotlivé kategórie. Pri dopyte použi uložený zápis, napríklad `group` alebo `female`. |
+| `row_origin` | `StringField` rozlišuje `matched`, `singerbio_only` a `wiki_only`. |
+| `artist_type`, `gender` | `StringField`. Typ interpreta má jedno spoločné pole pre oba zdroje. Pri dopyte použi uložený zápis, napríklad `group` alebo `female`. |
 | `name`, `latest_album`, `country` | `TextField` umožňuje hľadať slovo aj viacslovný názov. Názvy albumov a krajín možno vyhľadávať ako frázu. |
 | `biography` | `TextField`. Prvý odsek zo SingerBio umožňuje vyhľadávať podľa profesie, štýlu alebo okolností kariéry. |
 | `birth_year`, `formation_year`, `debut_year`, `recording_span`, `awards` | `IntPoint`. Rozsah porovnáva celé čísla. Chýbajúca hodnota sa do číselného poľa nezapíše. |
-| `wiki_title`, `wiki_description` | `TextField`. Názov článku a jeho stručný opis rozširujú dostupné pomenovania a výrazy. |
-| `wiki_genre`, `wiki_occupation`, `wiki_years_active` | `TextField`. Umožňuje obmedziť dopyt na žáner, profesiu či textový zápis obdobia činnosti z Wikipédie. Obdobie môže obsahovať viac intervalov alebo slovo „present“. |
-| `text` | Spoločný `TextField` obsahuje všetky pôvodné obsahové hodnoty a päť wiki textových polí. Je predvoleným cieľom voľného dopytu. Na hľadanie frázy v konkrétnom atribúte uveď názov tohto atribútu. |
-| `record` | `StoredField` uchováva celý spojený riadok. Vďaka tomu `--json` ukáže okrem výsledných wiki atribútov aj `candidate_count`, `match_reason`, zdroj dôkazu `wiki_music_evidence` a prípadný `wiki_identity_year`. Tieto údaje vysvetľujú párovanie. |
+| `description` | `TextField` obsahuje stručný opis wiki článku. |
+| `genre`, `occupation`, `years_active` | `TextField`. Umožňuje obmedziť dopyt na žáner, profesiu či textový zápis obdobia činnosti z Wikipédie. Obdobie môže obsahovať viac intervalov alebo slovo „present“. |
+| `instruments`, `birth_name` | `TextField` umožňuje hľadať podľa nástrojov, spevu a rodného mena. |
+| `father_name`, `mother_name`, `partners` | `TextField` pre mená rodičov s uvedenou rolou a pre manželské či partnerské vzťahy. Partneri môžu mať uvedené aj obdobie vzťahu. |
+| `text` | Spoločný `TextField` pre voľné hľadanie obsahuje výsledné hodnoty vrátane nových atribútov. |
+| `record` | `StoredField` uchováva zlúčený záznam, zdrojové identifikátory a dôvod párovania. Prepínač `--json` ho zobrazí vo výsledkoch. |
+
+Polia `genre`, `occupation`, `years_active` a `description` dostávajú hodnoty zo stĺpcov `wiki_genre`, `wiki_occupation`, `wiki_years_active` a `wiki_description` v spojenej tabuľke TSV. Pôvod každého dokumentu označuje pole `row_origin`.
+
+Po dokončení párovania indexovač zapíše meno do `name`, typ do `artist_type` a rok podľa typu do `birth_year` alebo `formation_year`. Uprednostní dostupnú hodnotu z Wikipédie. Chýbajúcu hodnotu prevezme zo SingerBio. Rozlišovacie doplnky wiki názvov, napríklad `(singer)`, odstráni pri zápise mena. Pôvodné hodnoty oboch zdrojov môžeš porovnať v tabuľke `joined`. Pri starších TSV sa päť nových atribútov vyplní až po spracovaní zdrojových infoboxov.
 
 Textové polia spracúva `StandardAnalyzer`. Pri vyhľadávaní boduje Lucene štandardnou funkciou BM25, ktorá zohľadňuje vzácnosť termínu, dĺžku poľa aj počet výskytov s klesajúcim prírastkom. Číselný filter iba rozhodne, či dokument prejde. Skóre oboch indexov má rôznu mierku, preto pri porovnávaní sleduj poradie a prekryv prvých výsledkov.
 
@@ -42,8 +48,9 @@ Textové polia spracúva `StandardAnalyzer`. Pri vyhľadávaní boduje Lucene š
 Tieto príkazy spusti v tom istom termináli kontajnera. Prepínač `--json` zobrazí aj obsah polí konkrétneho výsledku.
 
 ```bash
-python -m singerbio --data-dir data/full-outer lucene-search '(rock OR metal) AND wiki_artist_type:group' --limit 5
-python -m singerbio --data-dir data/full-outer lucene-search 'wiki_genre:"progressive rock"' --limit 5
+python -m singerbio --data-dir data/full-outer lucene-search '(rock OR metal) AND artist_type:group' --limit 5
+python -m singerbio --data-dir data/full-outer lucene-search 'birth_name:"Destiny Hope Cyrus" AND instruments:piano' --json
+python -m singerbio --data-dir data/full-outer lucene-search 'genre:"progressive rock"' --limit 5
 python -m singerbio --data-dir data/full-outer lucene-search 'name:beatls~1' --limit 5
 python -m singerbio --data-dir data/full-outer lucene-search 'singer' --born-from 1980 --born-to 1989 --limit 5
 python -m singerbio --data-dir data/full-outer lucene-search 'artist_type:group' --range formation_year 1970 1979 --limit 5

@@ -39,8 +39,8 @@ python -m singerbio search "Classical composer opera symphony" --limit 5
 # 3.2  PyLucene iba s údajmi zo SingerBio – všetkých 11 325 profilov  |  P@5 = 5/5
 python -m singerbio --data-dir data/singerbio-only lucene-search "Classical composer opera symphony" --limit 5
 
-# 3.3  PyLucene so SingerBio a Wikipédiou – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho  |  P@5 = 5/5
+# 3.3  PyLucene so SingerBio a Wikipédiou – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho  |  P@5 = 4/5
 python -m singerbio --data-dir data/full-outer lucene-search "(Classical composer opera symphony) -row_origin:wiki_only" --limit 5
 
-# 3.4  Ten istý index PyLucene – iba 10 003 profilov s pripojeným wiki článkom (matched)  |  P@5 = 5/5
+# 3.4  Ten istý index PyLucene – iba 10 003 profilov s pripojeným wiki článkom (matched)  |  P@5 = 4/5
 python -m singerbio --data-dir data/full-outer lucene-search "row_origin:matched AND (Classical composer opera symphony)" --limit 5

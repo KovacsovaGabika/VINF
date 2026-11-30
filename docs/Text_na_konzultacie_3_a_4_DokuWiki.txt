@@ -94,7 +94,7 @@ Na zopakovanie ukážky po naklonovaní projektu treba do priečinka ''wikipedia
 
 ==== 4.2. Zaujímavé atribúty z Wikipédie ====
 
-^ Wiki pole ^ S hodnotou medzi 10 003 pripojenými článkami ^ S hodnotou zo všetkých 181 818 wiki článkov ^ Využitie ^
+^ Stĺpec v spojenom TSV ^ S hodnotou medzi 10 003 pripojenými článkami ^ S hodnotou zo všetkých 181 818 wiki článkov ^ Využitie ^
 | ''wiki_genre'' | 8 482 | 104 394 | Umožňuje hľadať priamo podľa hudobného štýlu, napríklad progressive rock. |
 | ''wiki_occupation'' | 6 603 | 90 143 | Dopĺňa profesie interpreta, napríklad spevák, skladateľ alebo producent. |
 | ''wiki_years_active'' | 8 469 | 106 260 | Zachováva obdobie hudobnej činnosti vrátane prerušení. |
@@ -135,12 +135,13 @@ doc.add(StoredField("record", json.dumps(row, ensure_ascii=False)))
 ===== 3. Zdôvodnenie jednotlivých polí indexu =====
 
 ^ Typ poľa ^ Polia ^ Dôvod použitia ^
-| ''StringField'' | ''document_id'', ''artist_id'', ''wiki_page_id'', ''row_origin'', ''artist_type'', ''wiki_artist_type'', ''gender'' | Presná zhoda celého identifikátora alebo kategórie. |
-| ''TextField'' | ''name'', ''country'', ''latest_album'', ''biography'' | Hľadanie slov a fráz v pôvodných údajoch SingerBio. |
-| ''TextField'' | ''wiki_title'', ''wiki_genre'', ''wiki_occupation'', ''wiki_years_active'', ''wiki_description'' | Dopyt môžem obmedziť na konkrétny wiki atribút, napríklad na frázu v žánri. |
+| ''StringField'' | ''document_id'', ''artist_id'', ''wiki_page_id'', ''row_origin'', ''artist_type'', ''gender'' | Presná zhoda celého identifikátora alebo kategórie. |
+| ''TextField'' | ''name'', ''country'', ''latest_album'', ''biography'' | Hľadanie podľa spoločného mena či ďalších údajov profilu. |
+| ''TextField'' | ''genre'', ''occupation'', ''years_active'', ''description'' | Dopyt môžem obmedziť na konkrétny wiki atribút, napríklad na frázu v žánri. |
+| ''TextField'' | ''instruments'', ''father_name'', ''mother_name'', ''partners'', ''birth_name'' | Vyhľadávanie podľa nástrojov, rodičov, partnerov alebo rodného mena z infoboxu. |
 | ''IntPoint'' | ''birth_year'', ''formation_year'', ''debut_year'', ''recording_span'', ''awards'' | Číselné porovnanie a filtrovanie podľa rozsahu. Chýbajúca hodnota sa nezapíše ako nula. |
 | ''TextField'' | ''text'' | Predvolené spoločné pole pre dopyt bez uvedenia názvu poľa. |
-| ''StoredField'' | ''record'' | Celý spojený riadok na zobrazenie vrátane wiki URL a dôvodu zhody. |
+| ''StoredField'' | ''record'' | Zlúčený záznam vrátane wiki URL a dôvodu zhody. Pri mene, type a príslušnom roku má prednosť hodnota z Wikipédie. Pôvodné hodnoty oboch zdrojov sú v TSV. |
 
 ===== 4. Zapojenie nového indexu do aplikácie =====
 
@@ -161,7 +162,7 @@ Na rovnakých 11 325 profiloch SingerBio som porovnala tri verzie vyhľadávania
 ^ Dopyt ^ Čo musel profil spĺňať podľa údajov zo SingerBio ^ Pôvodný TSV index – iba údaje zo SingerBio, všetkých 11 325 profilov ^ PyLucene – iba údaje zo SingerBio, všetkých 11 325 profilov ^ PyLucene s údajmi zo SingerBio aj z wiki – všetkých 11 325 profilov SingerBio, s wiki článkom aj bez neho ^ Ten istý PyLucene index – iba 10 003 profilov SingerBio s pripojeným wiki článkom (''matched'') ^
 | ''female pop singer songwriter'' | Profil ženy, ktorej biografia obsahuje slovo „pop“ a aspoň jedno zo slov „singer“ alebo „songwriter“. | 4/5 | 5/5 | 0/5 | 0/5 |
 | ''British rock band'' | Skupina zo Spojeného kráľovstva, ktorej biografia obsahuje slovo „rock“ alebo „metal“. | 3/5 | 5/5 | 5/5 | 5/5 |
-| ''Classical composer opera symphony'' | Biografia obsahuje slovo „composer“ a aspoň jedno zo slov „classical“, „opera“, „symphony“ alebo „symphonic“. | 4/5 | 5/5 | 5/5 | 5/5 |
+| ''Classical composer opera symphony'' | Biografia obsahuje slovo „composer“ a aspoň jedno zo slov „classical“, „opera“, „symphony“ alebo „symphonic“. | 4/5 | 5/5 | 4/5 | 4/5 |
 
 Pri dopyte ''British rock band'' pôvodný index vrátil aj dvoch jednotlivcov, Johna Steela a Tonyho Hicksa. Obe verzie PyLucene vrátili päť britských skupín, ktoré splnili pravidlo.
 
@@ -192,9 +193,9 @@ Nasledujúce dopyty som overila nad úplným indexom. Pri číselnom rozsahu sa 
 | Range | Rok vzniku musí byť od 1970 do 1979 vrátane. | Queen, rok 1970 |
 
 <code bash>
-python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:the-alan-parsons-project AND wiki_genre:rock' --limit 1
+python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:the-alan-parsons-project AND genre:rock' --limit 1
 python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:abba OR artist_id:queen' --limit 2
-python -m singerbio --data-dir data/full-outer lucene-search 'wiki_genre:"progressive rock"' --limit 2
+python -m singerbio --data-dir data/full-outer lucene-search 'genre:"progressive rock"' --limit 2
 python -m singerbio --data-dir data/full-outer lucene-search 'name:beetles~1' --limit 1
 python -m singerbio --data-dir data/full-outer lucene-search 'artist_id:queen' --range formation_year 1970 1979 --limit 1
 </code>

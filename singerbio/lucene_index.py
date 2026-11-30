@@ -1,15 +1,27 @@
 """Build and query the PyLucene 10 index of the SingerBio/Wikipedia join."""
 import json
+import re
 from contextlib import ExitStack
 from pathlib import Path
 
 from .extract import ARTIST_FIELDS, CONTENT_FIELDS, read_tsv
+from .identity import ARTIST_NOUN_END
 from .index import NUMERIC_FIELDS
+from .name_keys import name_key
 from .spark_tables import read_table
+from .wiki import WIKI_DETAIL_FIELDS
 
 
-WIKI_TEXT = ("wiki_title", "wiki_genre", "wiki_occupation", "wiki_years_active", "wiki_description")
-KEYWORDS = ("document_id", "artist_id", "wiki_page_id", "row_origin", "artist_type", "wiki_artist_type", "gender")
+RENAMED_FIELDS = {key: "wiki_" + key for key in ("genre", "occupation", "years_active", "description")}
+WIKI_TEXT = (*RENAMED_FIELDS, *(field.removeprefix("wiki_") for field in WIKI_DETAIL_FIELDS))
+KEYWORDS = ("document_id", "artist_id", "wiki_page_id", "row_origin", "artist_type", "gender")
+TITLE_SUFFIX = re.compile(r"^(.+)\s+\(([^()]+)\)$")
+OTHER_QUALIFIER = re.compile(
+    r"\b(?:actor|actress|artist|producer|entertainer|dancer|performer|lyricist|musicologist|"
+    r"trombonist|fiddler|clarinett?ist|piper|harpist|flautist|accordionist|oboist|"
+    r"contralto|countertenor|bass|(?:sound|audio|recording) engineer|music(?:al)? project|"
+    r"writer|poet|comedian|broadcaster|director|disambiguation|born \d{4})$")
+OCCUPATION_ENDING = re.compile(r"(?:ist|ian|er|or|ent|ant|man|woman|ess|eur)$")
 
 
 def start_vm():
@@ -42,6 +54,65 @@ def joined_rows(path):
         yield row
 
 
+def wiki_display_name(title, profile_name, occupation="", description=""):
+    """Strip a disambiguator, preserving literal parentheses in artist names."""
+    match = TITLE_SUFFIX.fullmatch(title)
+    if not match:
+        return title
+    base, qualifier = match.groups()
+    qualifier = qualifier.strip()
+    if not qualifier:
+        return title
+    if profile_name and name_key(profile_name) == name_key(title):
+        return title
+    if name_key(base) == name_key(profile_name):
+        return base.rstrip()
+    if OTHER_QUALIFIER.search(qualifier):
+        return base.rstrip()
+    # Wiki uses lower-case profession nouns, including after a capitalized nationality.
+    # A place such as Frankfurt (Oder) can be repeated in the description as well.
+    last_word = qualifier.split()[-1]
+    if last_word in ("DJ", "MC"):
+        return base.rstrip()
+    if not last_word.islower():
+        return title
+    if ARTIST_NOUN_END.search(qualifier):
+        return base.rstrip()
+    normalized = name_key(qualifier)
+    if normalized in {name_key(role) for role in re.split(r"[,;\n]", occupation or "")}:
+        return base.rstrip()
+    if OCCUPATION_ENDING.search(last_word) and re.search(
+            r"(?<!\w)" + re.escape(normalized) + r"(?!\w)", name_key(description or "")):
+        return base.rstrip()
+    return title
+
+
+def index_record(row):
+    """Project a joined row to one public value per fact, retaining source IDs and match evidence."""
+    record = dict(row)
+    record.pop("name_key", None)
+    if "row_origin" not in record and "match_status" in record:
+        # The historical left join only contains SingerBio profiles.
+        record["row_origin"] = "matched" if record["match_status"] == "matched" else "singerbio_only"
+    title = record.pop("wiki_title", None)
+    if title:
+        record["name"] = wiki_display_name(title, record.get("name") or "",
+                                           record.get("wiki_occupation"), record.get("wiki_description"))
+    kind = record.pop("wiki_artist_type", None) or record.get("artist_type")
+    year = record.pop("wiki_identity_year", None)
+    if kind in ("person", "group"):
+        record["artist_type"] = kind
+        year_field = "birth_year" if kind == "person" else "formation_year"
+        other_year_field = "formation_year" if kind == "person" else "birth_year"
+        if record.get(other_year_field):
+            record[other_year_field] = ""
+        if year not in (None, ""):
+            record[year_field] = str(year)
+    for field in WIKI_TEXT:
+        record[field] = record.pop("wiki_" + field, None)
+    return record
+
+
 def analyzer():
     from java.util import HashMap
     from org.apache.lucene.analysis.core import KeywordAnalyzer
@@ -71,7 +142,9 @@ def document(row):
         value = row.get(key)
         if value in (None, ""):
             continue
-        text.append(str(value))
+        # A birth name matching the display name stays field-searchable without boosting the full text twice.
+        if key != "birth_name" or name_key(value) != name_key(row["name"]):
+            text.append(str(value))
         if key in NUMERIC_FIELDS:
             doc.add(IntPoint(key, [int(value)]))
         elif key not in KEYWORDS:
@@ -116,7 +189,8 @@ def build_lucene(joined, index_dir, *, original_fields_only=False):
                     seen_pages.add(page)
                     if artist:
                         matched += 1
-                writer.addDocument(document(dict(row, document_id=document_id)))
+                record = row if original_fields_only else index_record(row)
+                writer.addDocument(document(dict(record, document_id=document_id)))
             if not seen:
                 raise ValueError("The joined corpus contains zero artists.")
             writer.commit()
@@ -135,7 +209,7 @@ class LuceneSearch:
     def __init__(self, index_dir):
         self.lucene = start_vm()
         from java.nio.file import Paths
-        from org.apache.lucene.index import DirectoryReader
+        from org.apache.lucene.index import DirectoryReader, FieldInfos
         from org.apache.lucene.search import IndexSearcher
         from org.apache.lucene.store import FSDirectory
         self.resources = ExitStack()
@@ -147,6 +221,9 @@ class LuceneSearch:
             reader = DirectoryReader.open(directory)
             self.resources.callback(reader.close)
             self.document_count = reader.numDocs()
+            fields = FieldInfos.getMergedFieldInfos(reader)
+            self.legacy_fields = {key: old for key, old in RENAMED_FIELDS.items()
+                                  if fields.fieldInfo(key) is None and fields.fieldInfo(old) is not None}
             self.searcher = IndexSearcher(reader)
             self.tokenizer = analyzer()
             self.resources.callback(self.tokenizer.close)
@@ -160,16 +237,41 @@ class LuceneSearch:
     def __exit__(self, *exc):
         self.resources.close()
 
-    def search(self, query="", limit=10, born_from=None, born_to=None, ranges=(), *, profiles_only=False):
+    def _parse(self, query):
+        from org.apache.lucene.queryparser.classic import QueryParser
+        parser = QueryParser("text", self.tokenizer)
+        if not self.legacy_fields or ":" not in query:
+            return parser.parse(query)
+
+        from java.io import StringReader
+        from org.apache.lucene.queryparser.charstream import FastCharStream
+        from org.apache.lucene.queryparser.classic import QueryParserConstants as K
+        from org.apache.lucene.queryparser.flexible.standard.parser import EscapeQuerySyntaxImpl
+        from org.apache.lucene.search import BooleanQuery
+        # Feed the classic grammar its own tokens, translating only a field before its colon.
+        parser.ReInit(FastCharStream(StringReader(query)))
+        previous = parser.token
+        while True:
+            current = parser.token_source.getNextToken()
+            previous.next = current
+            if current.kind == K.COLON and previous.kind == K.TERM:
+                field = previous.image
+                if "\\" in field:
+                    field = EscapeQuerySyntaxImpl.discardEscapeChar(field).toString()
+                if field in self.legacy_fields:
+                    previous.image = self.legacy_fields[field]
+            if current.kind == K.EOF:
+                break
+            previous = current
+        parsed = parser.TopLevelQuery("text")
+        return parsed if parsed is not None else BooleanQuery.Builder().build()
+
+    def _query(self, query, born_from=None, born_to=None, ranges=(), profiles_only=False):
         from org.apache.lucene.document import IntPoint
         from org.apache.lucene.index import Term
-        from org.apache.lucene.queryparser.classic import QueryParser
         from org.apache.lucene.search import BooleanClause, BooleanQuery, MatchAllDocsQuery, TermQuery
-        if limit < 1:
-            raise ValueError("limit must be positive")
         try:
-            parsed = (QueryParser("text", self.tokenizer).parse(query)
-                      if query.strip() else MatchAllDocsQuery())
+            parsed = self._parse(query) if query.strip() else MatchAllDocsQuery()
         except self.lucene.JavaError as error:
             raise ValueError(f"Invalid Lucene query: {query}") from error
         bounds = list(ranges)
@@ -190,6 +292,36 @@ class LuceneSearch:
                     raise ValueError(f"Invalid inclusive range for {field}: {lo} to {hi}")
                 combined.add(IntPoint.newRangeQuery(field, lo, hi), BooleanClause.Occur.FILTER)
             parsed = combined.build()
-        hits = self.searcher.search(parsed, limit).scoreDocs
+        return parsed
+
+    def _records(self, hits):
         stored = self.searcher.storedFields()
-        return [dict(json.loads(stored.document(hit.doc).get("record")), score=hit.score) for hit in hits]
+        records = []
+        for hit in hits:
+            record = json.loads(stored.document(hit.doc).get("record"))
+            # A legacy key may be stored even if every value was empty and never indexed.
+            for key, old in RENAMED_FIELDS.items():
+                if old in record:
+                    record.setdefault(key, record.pop(old))
+            record["score"] = hit.score
+            records.append(record)
+        return records
+
+    def search(self, query="", limit=10, born_from=None, born_to=None, ranges=(), *, profiles_only=False):
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        parsed = self._query(query, born_from, born_to, ranges, profiles_only)
+        return self._records(self.searcher.search(parsed, limit).scoreDocs)
+
+    def search_page(self, query, page_size, *, ranges=(), after=None):
+        """Return one page and the cursor for the next page on this open reader."""
+        if page_size < 1:
+            raise ValueError("page_size must be positive")
+        parsed = self._query(query, ranges=ranges)
+        if after is None:
+            hits = self.searcher.search(parsed, page_size + 1).scoreDocs
+        else:
+            hits = self.searcher.searchAfter(after, parsed, page_size + 1).scoreDocs
+        page = list(hits)
+        next_cursor = page[page_size - 1] if len(page) > page_size else None
+        return self._records(page[:page_size]), next_cursor

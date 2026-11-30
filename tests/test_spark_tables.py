@@ -4,10 +4,24 @@ from pathlib import Path
 import unittest
 
 from singerbio.lucene_index import joined_rows
-from singerbio.spark_tables import LEGACY_TABLE_FIELDS, read_table, write_table
+from singerbio.spark_tables import LEGACY_TABLE_FIELDS, TABLE_FIELDS, read_table, write_table
+from singerbio.wiki import WIKI_DETAIL_FIELDS
 
 
 class SparkTableTests(unittest.TestCase):
+    def test_published_join_before_infobox_extension_keeps_its_original_values(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "original.tsv"
+            fields = [f for f in TABLE_FIELDS["joined"] if f not in WIKI_DETAIL_FIELDS]
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fields, delimiter="\t")
+                writer.writeheader()
+                writer.writerow(dict(wiki_page_id=42, wiki_title="Example", wiki_identity_year=1986,
+                                     row_origin="wiki_only", match_status="unmatched", match_reason="no_accepted_profile"))
+            row, = joined_rows(path)
+            self.assertEqual((row["wiki_title"], row["wiki_identity_year"]), ("Example", 1986))
+            self.assertTrue(all(row[field] is None for field in WIKI_DETAIL_FIELDS))
+
     def test_wiki_only_row_preserves_absent_profile_and_old_tsv_still_opens(self):
         standalone = dict(row_origin="wiki_only", match_status="unmatched", match_reason="no_accepted_profile",
                           wiki_page_id=875, wiki_title="Analog Brothers", wiki_artist_type="group")

@@ -68,7 +68,7 @@ $t | Sort-Object row_origin, wiki_title | Format-Table row_origin, name, wiki_ti
 
 Pri tomto výklade ukáž `unique_wiki_pages = 10003` a `wiki_artist_pages = 181818` vedľa seba. Prvá hodnota odpovedá na otázku o overených spojeniach. Druhá zahŕňa všetky články, ktoré prešli výberom interpretov. V metrikách úplného behu má `scope` hodnotu `all_supplied_archives`. V malej skúške nájdeš `pages_per_shard = 700`. [Metriky zo všetkých 19 archívov](../output/consult3-full-outer/metrics/part-00000.tsv) · [Počty po jednotlivých archívoch](../output/consult3-full-outer/archives/part-00000.tsv)
 
-**Ukáž obohatenie dát.** Pri The Alan Parsons Project otvor `wiki_genre` a ukáž `progressive rock`. Pole `wiki_occupation` rozlišuje napríklad interpreta a skladateľa, `wiki_years_active` uchováva obdobia pôsobenia a `wiki_description` poskytuje krátky opis. `wiki_title`, `wiki_page_id` a `wiki_url` umožnia dohľadať článok. [Report spojenia](JOIN.md)
+**Ukáž obohatenie dát.** V spojenom TSV pri The Alan Parsons Project otvor `wiki_genre` a ukáž `progressive rock`. Pole `wiki_occupation` rozlišuje napríklad interpreta a skladateľa, `wiki_years_active` uchováva obdobia pôsobenia a `wiki_description` poskytuje krátky opis. `wiki_title`, `wiki_page_id` a `wiki_url` umožnia dohľadať článok. [Report spojenia](JOIN.md)
 
 ## Konzultácia 4 · Od spojených riadkov k vyhľadávaniu
 
@@ -81,7 +81,7 @@ Pri tomto výklade ukáž `unique_wiki_pages = 10003` a `wiki_artist_pages = 181
 | Typ poľa | Príklady | Čo tým získam |
 |---|---|---|
 | Presné pole | `document_id`, `row_origin`, `artist_id`, `wiki_page_id` | Viem vybrať konkrétny záznam alebo iba `wiki_only`. |
-| Analyzovaný text | `name`, `biography`, `wiki_title`, `wiki_genre`, `wiki_description` | Hľadám slová a frázy v konkrétnom poli. Spoločné pole `text` slúži na voľnú otázku. |
+| Analyzovaný text | `name`, `biography`, `birth_name`, `instruments`, `genre`, `description` | Hľadám slová a frázy v konkrétnom poli. Spoločné pole `text` slúži na voľnú otázku. |
 | Číslo | `birth_year`, `formation_year`, `debut_year`, `awards` | Dokážem vyžadovať presné číselné rozpätie. |
 | Uložený záznam | `record` | Po vyhľadaní môžem ukázať celý riadok a jeho pôvod. |
 
@@ -98,8 +98,8 @@ V tomto termináli spusti jednotlivé príkazy. Ako prvé predveď Analog Brothe
 ```bash
 python -m singerbio --data-dir /check lucene-search 'row_origin:wiki_only AND wiki_page_id:875' --json
 python -m singerbio --data-dir /check lucene-search 'artist_id:abba OR wiki_page_id:880' --limit 2
-python -m singerbio --data-dir /check lucene-search 'wiki_genre:"progressive rock"' --limit 2
-python -m singerbio --data-dir /check lucene-search 'wiki_title:analoq~1 AND wiki_page_id:875' --limit 1
+python -m singerbio --data-dir /check lucene-search 'genre:"progressive rock"' --limit 2
+python -m singerbio --data-dir /check lucene-search 'name:analoq~1 AND wiki_page_id:875' --limit 1
 python -m singerbio --data-dir /check lucene-search 'artist_id:queen' --range formation_year 1970 1979 --limit 1
 ```
 
@@ -111,7 +111,7 @@ python -m singerbio --data-dir /check lucene-search 'artist_id:queen' --range fo
 
 Pre vyhodnotenie dopytu `British rock band` pôvodné pravidlo vyžaduje skupinu zo Spojeného kráľovstva s výrazom *rock* alebo *metal* v biografii. **P@5** je počet relevantných položiek v prvej pätici vydelený piatimi. Porovnaj mená, poradie a výslednú P@5. Ďalšie dva dopyty sú `female pop singer songwriter` a `Classical composer opera symphony`.
 
-Nad dokončeným indexom plného spojenia vyšlo pri dopyte `British rock band` **3/5** pre pôvodný index a **5/5** pre PyLucene. Pri `female pop singer songwriter` vyšlo **4/5 a 0/5** a pri `Classical composer opera symphony` **4/5 a 5/5**. Porovnávací skript vytlačí výsledky oboch vyhľadávačov. Pri opakovaní nasledujúceho príkazu sa JSON vytvorí dočasne v kontajneri.
+Nad dokončeným indexom plného spojenia vyšlo pri dopyte `British rock band` **3/5** pre pôvodný index a **5/5** pre PyLucene. Pri `female pop singer songwriter` vyšlo **4/5 a 0/5** a pri `Classical composer opera symphony` **4/5 a 4/5**. Porovnávací skript vytlačí výsledky oboch vyhľadávačov. Pri opakovaní nasledujúceho príkazu sa JSON vytvorí dočasne v kontajneri.
 
 ```powershell
 docker run --rm -v "${PWD}:/work:ro" -w /work coady/pylucene:10.0.0 python tools/compare_lucene.py --lucene-index data/full-outer/lucene --output /tmp/porovnanie.json

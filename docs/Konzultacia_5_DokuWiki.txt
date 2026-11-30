@@ -1,0 +1,33 @@
+====== Konzultácia 5 – Vyhodnotenie vyhľadávania interpretov ======
+
+**Termín konzultácie** do 9. 12. 2026
+
+===== Výsledný program =====
+
+Vyhľadávač spája profily zo SingerBio s hudobnými článkami anglickej Wikipédie. V indexe PyLucene je 183 140 dokumentov. Pri otvorení výsledku vidím, či profil pochádza zo SingerBio, z Wikipédie alebo z oboch zdrojov. [[https://github.com/KovacsovaGabika/VINF|Zdrojový kód a postup zostavenia indexu na GitHube]]
+
+===== Ukážka programu =====
+
+Po spustení Docker Desktopu otvorím PowerShell v priečinku projektu a spustím vyhľadávač.
+
+<code powershell>
+.\Vyhladavac.ps1
+</code>
+
+  - Vyberiem ''1'' (meno interpreta), zadám ''Linkin Park'' a cez ''/1'' otvorím prvý výsledok. Na profile skupiny ukážem údaje z oboch zdrojov.
+  - Cez ''/pole'' vyberiem ''11'' (vlastný dopyt Lucene). Na obrazovke sú polia s ukážkovou hodnotou a logické operátory ''AND'', ''OR'', ''NOT''. Zadám ''name:"Linkin Park" AND genre:rock''. Výsledkom je skupina Linkin Park.
+  - Cez ''/pole'' vyberiem ''2'' (celý text) a zadám ''jazz piano''. Zobrazia sa profily, v ktorých sa vyskytujú obe slová. Môžu byť aj v rôznych častiach profilu.
+
+===== Porovnanie s vyhľadávaním Google a SingerBio =====
+
+Pri každom dopyte som hľadala konkrétneho interpreta. Za úspech som počítala, keď prvý výsledok patril hľadanej osobe alebo skupine. Dňa 30. 11. 2026 som overila rovnakých päť názvov v dvoch režimoch PyLucene aj vo vyhľadávaní pôvodnej domény SingerBio. Stĺpec Google uvádza prvý webový odkaz zaznamenaný pri skoršom ručnom porovnaní. [[https://singers.beyouth.me|SingerBio]]
+
+^ Dopyt ^ PyLucene – celý text (2) ^ PyLucene – meno (1) ^ Google – prvý webový odkaz ^ SingerBio – prvý profil ^
+| Miley Cyrus | Miley Cyrus | Miley Cyrus | Miley Cyrusová – slovenská Wikipédia | Miley Cyrus |
+| Freddie Mercury | Freddie Mercury | Freddie Mercury | Freddie Mercury – slovenská Wikipédia | Freddie Mercury |
+| ABBA | Dimi Mint Abba | ABBA | ABBA (hudobná skupina) – slovenská Wikipédia | ABBA |
+| Queen | Bob the Drag Queen | Queen | Queen (skupina) – slovenská Wikipédia | Queen |
+| Taylor Swift | Taylor Swift | Taylor Swift | Oficiálna stránka Taylor Swift | Taylor Swift |
+^ Hľadaný interpret na 1. mieste ^ 3 z 5 ^ 5 z 5 ^ 5 z 5 ^ 5 z 5 ^
+
+Pri dopyte ''Queen'' získal v celom texte najvyššie skóre profil Bob the Drag Queen. Po výbere poľa mena sa na prvé miesto dostala skupina Queen. Rovnaký rozdiel som pozorovala pri skupine ABBA. Pri troch ďalších dopytoch – ''Linkin Park'', ''Coldplay'' a ''Evanescence'' – sa hľadaná skupina umiestnila prvá v oboch režimoch PyLucene aj na SingerBio.

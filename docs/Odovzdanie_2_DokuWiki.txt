@@ -1,0 +1,136 @@
+====== Odovzdanie 2 – Vyhľadávač hudobných interpretov ======
+
+**Termín odovzdania** 9. 12. 2026
+
+V druhej časti projektu som rozšírila vyhľadávač interpretov zo SingerBio o anglickú Wikipédiu. Spark spracoval oba zdroje, overil zhodu interpretov a vytvoril spojenú tabuľku. Z nej som postavila index PyLucene s **183 140 dokumentmi**. V PowerShelli môžem vyhľadať interpreta podľa mena, celého textu alebo kombinácie vlastností, napríklad žánru a nástroja.
+
+===== 1. Prechod z prvého odovzdania na Apache Spark =====
+
+Z prvého odovzdania som prevzala uložené HTML profily SingerBio, ich metadáta, zoznam jedinečných interpretov a funkciu ''extract_artist''. V Sparku som rozdelila spracovanie HTML do oddielov. Pri každom súbore pracovník overí kontrolný súčet SHA-256 a použije pôvodný extraktor. Z výsledkov vznikne tabuľka profilov s identifikátorom ''artist_id''.
+
+Archívy Wikipédie Spark spracúva paralelne. Výsledok za každý archív ukladá do vyrovnávacej pamäte, aby sa pri opakovanom spracovaní mohol použiť znova. Samostatne zostaví tabuľku wiki interpretov. Pracovníci dostanú normalizované mená zo SingerBio cez ''broadcast'' až pri výbere možných dvojíc. Výpočet som spustila na jednom počítači v lokálnom režime Sparku s viacerými vláknami.
+
+Spark zapíše päť tabuliek TSV v UTF-8. ''joined'' slúži ako vstup pre index, ''candidates'' uchováva kandidátov podľa mena, ''match_reasons'' dôvody rozhodnutí, ''archives'' počty za jednotlivé archívy a ''metrics'' súhrnné počty. [[https://github.com/KovacsovaGabika/VINF/blob/main/singerbio/spark_join.py|Implementácia v Sparku]]
+
+===== 2. Extrakcia a čistenie Wikipedia dumpu =====
+
+Spracovala som 19 komprimovaných archívov XML z anglickej Wikipédie z 1. 10. 2026. Spolu mali 46,6 GB a obsahovali 66 273 166 elementov stránok. Archívy som čítala po blokoch. Z každej stránky som získala názov, menný priestor, ID stránky a text revízie. Na ďalšie spracovanie som vybrala články z hlavného menného priestoru a vynechala presmerovania aj rozlišovacie stránky.
+
+Predmet článku som overovala podľa stručného opisu, úvodnej definície, infoboxu a prípadného spresnenia v názve. Medzi interpretov sa tak dostali aj hudobníci a skupiny, ktoré SingerBio neobsahuje. Vo wikitexte som rozlíšila parametre infoboxu od odkazov a vnorených šablón. Z odkazu som ponechala zobrazované meno, odstránila som referencie, formátovanie a komentáre. Zoznamy nástrojov či partnerov som rozložila na hodnoty. Otca a matku som uložila pri výslovne určenej rodičovskej úlohe. Ak článok neposkytol použiteľnú hodnotu, pole ostalo prázdne. [[https://github.com/KovacsovaGabika/VINF/blob/main/singerbio/wiki.py|Extrakcia XML a wikitextu]]
+
+===== 3. Prepojenie SingerBio a Wikipédie =====
+
+SingerBio a Wikipédia majú vlastné identifikátory. Možné dvojice som najprv hľadala podľa normalizovaného mena. Zjednotila som veľkosť písmen, medzery a vybrané varianty interpunkcie. Pri názve wiki článku som skúsila celý titulok aj variant bez záverečnej zátvorky, napríklad ''Queen (band)'' a ''Queen''.
+
+Kandidát musí označovať rovnaký typ interpreta. Pri osobe porovnám rok narodenia, pri skupine rok vzniku. Ak sú oba roky známe a líšia sa, kandidát vypadne. Prednosť má jednoznačná zhoda mena, typu a roku. Ak rok na jednej strane chýba, môže sa prijať jediná zhoda mena a typu. Pri nerozhodnom výsledku alebo pri kolízii dvoch profilov o rovnaké wiki ID záznamy zostávajú samostatné. Odkaz na Wikipédiu zo SingerBio do rozhodovania nevstupuje.
+
+Overený pár dostane spoločné ''wiki_page_id''. V Sparku použijem na tomto ID ''full_outer'', aby som zachovala aj interpreta zachyteného iba jedným zdrojom alebo profil s nepotvrdenou zhodou. Napríklad pri ABBA uvádza SingerBio rok vzniku 1970 a Wikipédia 1972. Vo výsledku preto nájdem samostatný profil aj samostatný článok ABBA.
+
+^ Čo som spočítala ^ Výsledok ^
+| Vstupné profily SingerBio | 11 325 |
+| Rozpoznané wiki články o interpretoch | 181 818 |
+| **Unikátne wiki stránky pripojené k profilom SingerBio** | **10 003** |
+| Z toho zhoda mena, typu a roku | 8 004 |
+| Z toho zhoda mena a typu pri chýbajúcom roku | 1 999 |
+| Iba profil SingerBio / iba wiki článok | 1 322 / 171 815 |
+| Dokumenty spolu | 183 140 |
+
+Každý pár zaberá jeden výsledný riadok. Počet dokumentov sa teda rovná 11 325 + 181 818 − 10 003 = 183 140. [[https://github.com/KovacsovaGabika/VINF/blob/main/output/consult3-full-outer/metrics/part-00000.tsv|Metriky celého spracovania]]
+
+==== Ktoré údaje preberám z Wikipédie ====
+
+Pri zostavovaní indexu sa meno, typ a príslušný rok ukladajú vždy do svojho spoločného poľa. Ak je k dispozícii hodnota z Wikipédie, má prednosť. Chýbajúcu hodnotu doplní SingerBio. V tabuľke ''joined'' zostávajú obe verzie pre kontrolu párovania. V indexe sa žáner, povolanie, obdobie činnosti a opis volajú ''genre'', ''occupation'', ''years_active'' a ''description''. Hodnoty pochádzajú z Wikipédie.
+
+^ Wiki údaj v indexe ^ Články s vyplnenou hodnotou z 181 818 ^ Využitie ^
+| ''genre'' | 104 394 | Podľa žánru vyhľadám napríklad progresívne rockové skupiny. |
+| ''occupation'' | 90 143 | Rozlíšim spevákov, skladateľov či producentov. |
+| ''years_active'' | 106 260 | Zachovám aj prerušenia kariéry a označenie ''present''. |
+| ''description'' | 157 798 | Krátky opis doplní kontext výsledku a výrazy na vyhľadávanie. |
+| ''instruments'' | 47 979 | Vyhľadám interpretov podľa nástroja alebo spevu. |
+| ''father_name'' | 1 654 | Vyhľadám profil podľa mena jeho otca. |
+| ''mother_name'' | 1 120 | Vyhľadám profil podľa mena jeho matky. |
+| ''partners'' | 14 512 | Vyhľadám interpreta podľa manžela, manželky alebo partnera. |
+| ''birth_name'' | 54 232 | Nájdem interpreta aj podľa rodného mena. |
+
+===== 4. Schéma indexu PyLucene =====
+
+Každý riadok z tabuľky ''joined'' vytvorí jeden dokument. Presné identifikátory a kategórie vyhľadávam cez ''KeywordAnalyzer'', textové polia cez ''StandardAnalyzer''. Výsledky textových dopytov radí Lucene pomocou BM25. [[https://github.com/KovacsovaGabika/VINF/blob/main/singerbio/lucene_index.py|Definícia dokumentu v kóde]]
+
+^ Polia ^ Typ Lucene ^ Dôvod ^
+| ''document_id'', ''artist_id'', ''wiki_page_id'' | ''StringField'' | Presná identifikácia dokumentu, profilu a článku. Dokument s profilom používa ID zo SingerBio. Samostatný wiki dokument má napríklad ID ''wiki:880''. |
+| ''row_origin'' | ''StringField'' | Pôvod dokumentu má jednu z troch presných hodnôt ''matched'', ''singerbio_only'', ''wiki_only''. |
+| ''artist_type'', ''gender'' | ''StringField'' | Výber podľa celej kategórie, napríklad ''group'' alebo ''female''. |
+| ''name'', ''birth_name'' | ''TextField'' | Zobrazené a rodné meno sa dajú hľadať po slovách aj ako fráza. |
+| ''country'', ''latest_album'' | ''TextField'' | Viacslovné názvy krajín a albumov zo SingerBio. |
+| ''biography'', ''description'' | ''TextField'' | Prvý odsek biografie SingerBio a stručný opis z Wikipédie sa dajú prehľadávať aj samostatne. |
+| ''genre'', ''occupation'', ''years_active'', ''instruments'' | ''TextField'' | Vyhľadávanie jednej hodnoty aj pri viacslovných údajoch a zoznamoch. Obdobie činnosti môže obsahovať viac intervalov. |
+| ''father_name'', ''mother_name'', ''partners'' | ''TextField'' | Frázy a jednotlivé slová v menách príbuzných a partnerov. |
+| ''birth_year'', ''formation_year'', ''debut_year'' | ''IntPoint'' | Presná hodnota alebo číselný rozsah roku narodenia, vzniku skupiny a debutu. |
+| ''recording_span'', ''awards'' | ''IntPoint'' | Filtrovanie dĺžky nahrávania v rokoch a počtu ocenení podľa čísla alebo intervalu. |
+| ''text'' | ''TextField'' | Spoločné pole na vyhľadávanie naprieč obsahom profilu. |
+| ''record'' | ''StoredField'' | Uložený JSON, z ktorého sa zobrazí detail, identifikátory, wiki odkaz a dôvod párovania. Samostatne sa v ňom nevyhľadáva. |
+
+===== 5. Typy dopytov a rozhranie =====
+
+Po spustení v PowerShelli stačí zadať číslo voľby a hľadanú hodnotu. Číslované voľby aj vlastné dopyty používajú ten istý index PyLucene.
+
+^ Čo hľadám ^ Čo zadám ^
+| Interpreta podľa viacslovného mena | Voľba ''1'', potom ''Linkin Park''. Hľadá sa fráza v poli ''name''. |
+| Všetky zadané slová naprieč profilom | Voľba ''2'', potom ''jazz piano''. Obe slová sa musia vyskytovať v poli ''text''. |
+| Konkrétny údaj z Wikipédie | Voľba ''3'', potom ''piano'' pre hudobný nástroj. |
+| Kombináciu polí, frázu, alternatívu alebo vylúčenie | Voľba ''11'' prijíma zápis Lucene, napríklad ''genre:jazz AND instruments:piano'', ''name:"Linkin Park"'' alebo ''(genre:rock OR genre:metal) NOT artist_type:group''. |
+| Začiatok slova alebo približné meno | Voľba ''11'' podporuje napríklad ''instruments:sax*'' a ''name:beatls~1''. |
+| Číselný rozsah spojený s ďalšími podmienkami | Vo ''/filtre'' vyberiem ''12'' → ''skupina'', ''13'' → ''Finland'' a ''10'' → ''1990–1999''. Prázdnym Enterom vyhľadám skupiny spĺňajúce všetky podmienky. |
+
+Pri voľbe ''11'' vidím zoznam polí v tvare ''pole:hodnota'' a operátory ''AND'', ''OR'', ''NOT''. Rovnaký zoznam znova otvorím cez ''/pomoc''. Vlastný dopyt bez názvu poľa prehľadáva ''text'' a medzi samostatnými slovami má predvolený operátor ''OR''.
+
+===== 6. Pôvodný TSV index a nový index PyLucene =====
+
+==== Relevantnosť prvých piatich výsledkov ====
+
+Pôvodný vyhľadávač používal TF-IDF s vyhladeným IDF a kosínusovú podobnosť. Pre porovnanie s PyLucene som použila rovnaké tri voľné dopyty z prvého odovzdania. Do oboch výsledných rebríčkov mohlo vstúpiť rovnakých 11 325 profilov SingerBio, pre ktoré existujú pravidlá relevantnosti. Pri PyLucene sa filter uplatnil pred výberom prvej pätice. P@5 je podiel výsledkov v prvej pätici, ktoré splnili príslušné pravidlo.
+
+^ Dopyt ^ P@5 pôvodný TSV ^ P@5 PyLucene s Wikipédiou ^ Spoločné výsledky v prvej pätici ^
+| ''female pop singer songwriter'' | 4/5 | 0/5 | 0 |
+| ''British rock band'' | 3/5 | 5/5 | 1 |
+| ''Classical composer opera symphony'' | 4/5 | 4/5 | 2 |
+
+Pri britských rockových skupinách PyLucene zaradil na prvé miesta Oysterband, Spider a Vex Red. Všetkých päť výsledkov splnilo pravidlo pre britskú skupinu s výrazom rock alebo metal v biografii. Pri prvom dopyte pravidlo vyžadovalo u interpretky slovo ''pop'' a výraz ''singer'' alebo ''songwriter'' priamo v biografii zo SingerBio. Žáner doložený iba na Wikipédii teda do tohto hodnotenia nevstúpil. Tri dopyty ukazujú rozdiely medzi konkrétnymi rebríčkami. [[https://github.com/KovacsovaGabika/VINF/blob/main/output/reports/tsv_vs_pylucene_full_outer.json|Poradie a relevantnosť jednotlivých výsledkov]]
+
+==== Rýchlosť ====
+
+Pri meraní 30. 11. 2026 som opakovane žiadala prvých päť výsledkov rovnakého textového dopytu bez filtrov. Pôvodný vyhľadávač mal 11 325 profilov a PyLucene 183 140 dokumentov. V PyLucene to zodpovedá vlastnému dopytu vo voľbe ''11'' s predvoleným ''OR''. Oba indexy boli už otvorené v tom istom lokálnom kontajneri. Po ôsmich zahrievacích kolách som striedala poradie vyhľadávačov a pre každý dopyt zaznamenala medián z 25 behov. Časy zahŕňajú vyhľadanie a načítanie výsledkov.
+
+^ Dopyt ^ TSV, medián v ms ^ PyLucene, medián v ms ^
+| Miley Cyrus | 5,09 | 1,72 |
+| Freddie Mercury | 5,34 | 1,82 |
+| ABBA | 5,11 | 1,24 |
+| Queen | 5,77 | 1,29 |
+| Taylor Swift | 5,42 | 1,74 |
+
+Pri všetkých piatich dopytoch mal na tomto počítači nižší medián PyLucene. Časy opisujú opakované hľadanie počas samostatného merania po dokončení zostavovania indexu. [[https://github.com/KovacsovaGabika/VINF/blob/main/output/reports/latency_top5.json|Mediány a všetky namerané časy]]
+
+===== 7. Porovnanie s Googlom a pôvodnou doménou SingerBio =====
+
+Pri piatich menách som sledovala, či sa hľadaný interpret objaví na prvom mieste. Vlastný index som 30. 11. 2026 overila v dvoch režimoch. Voľba ''2'' vyžaduje všetky slová v celom profile, voľba ''1'' hľadá frázu v mene. V ten istý deň som overila prvý profil z výsledkov vyhľadávania priamo na doméne SingerBio. Pri Googli uvádzam prvý webový výsledok z pôvodného zaznamenaného porovnania. [[https://singers.beyouth.me/search?q=Queen|Vyhľadanie Queen na SingerBio]]
+
+^ Zadaný dopyt ^ PyLucene – celý text (2) ^ PyLucene – meno (1) ^ Google – prvý webový výsledok ^ SingerBio – prvý profil ^
+| Miley Cyrus | Miley Cyrus | Miley Cyrus | Miley Cyrusová – slovenská Wikipédia | Miley Cyrus |
+| Freddie Mercury | Freddie Mercury | Freddie Mercury | Freddie Mercury – slovenská Wikipédia | Freddie Mercury |
+| ABBA | Dimi Mint Abba | ABBA | ABBA (hudobná skupina) – slovenská Wikipédia | ABBA |
+| Queen | Bob the Drag Queen | Queen | Queen (skupina) – slovenská Wikipédia | Queen |
+| Taylor Swift | Taylor Swift | Taylor Swift | Oficiálna stránka Taylor Swift | Taylor Swift |
+
+Pri hľadaní v celom texte bol správny interpret prvý v 3 z 5 prípadov. Pri dopytoch ''ABBA'' a ''Queen'' skórovali vyššie iné osoby, ktorých mená obsahujú hľadané slovo. Po zvolení poľa ''name'' bol správny interpret prvý pri všetkých piatich menách. V tomto porovnaní viedol správny výsledok aj pri všetkých piatich dopytoch na Googli a na SingerBio.
+
+===== 8. Zdrojový kód, ZIP a spustenie =====
+
+  * [[https://github.com/KovacsovaGabika/VINF|Projekt SingerBio na GitHube]]
+  * [[https://github.com/KovacsovaGabika/VINF/archive/refs/heads/main.zip|Stiahnuť ZIP so zdrojovým kódom]]
+
+Po rozbalení ZIP alebo naklonovaní repozitára otvorím PowerShell v koreňovom priečinku projektu a spustím Docker Desktop. Prvým príkazom jednorazovo vytvorím index z priloženej spojenej tabuľky. Druhým otvorím interaktívny vyhľadávač.
+
+<code powershell>
+docker run --rm -v "${PWD}:/work" -w /work coady/pylucene:10.0.0 python -m singerbio --data-dir data/full-outer lucene-index --joined output/consult3-full-outer/joined
+.\Vyhladavac.ps1
+</code>

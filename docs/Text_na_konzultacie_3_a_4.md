@@ -53,7 +53,7 @@ Pri úplnom spracovaní 19 archívov som prečítala 66 273 166 stránok a rozpo
 
 Konkrétnym príkladom z úplného behu je aj operný spevák Dinh Gilly. Jeho meno v zozname SingerBio chýba. Výsledné TSV ho uchovalo s wiki ID 20557650, typom osoby a opisom „French opera singer“.
 
-| Wiki pole | Čo mi umožňuje |
+| Stĺpec v spojenom TSV | Čo mi umožňuje |
 |---|---|
 | `wiki_page_id`, `wiki_title` | Určiť konkrétny článok a zobraziť názov aj pri interpretovi iba z Wikipédie. |
 | `wiki_artist_type`, `wiki_identity_year`, `wiki_music_evidence` | Vysvetliť typ, porovnaný rok a zdroj dôkazu, napríklad stručný opis a úvod. |
@@ -68,6 +68,8 @@ Termín podľa zadania je 25. 11. 2026.
 
 Spark publikuje päť tabuliek TSV. `joined` obsahuje riadky zo všetkých troch skupín. `candidates` uchová články posudzované podľa mena niektorého profilu. `metrics`, `match_reasons` a `archives` slúžia na kontrolu počtov. Indexovač číta `joined` a vytvorí jeden dokument pre každý výsledný riadok.
 
+V dokumente je jedno meno, jeden typ a podľa typu rok narodenia alebo rok vzniku. Pri každej z týchto hodnôt má prednosť Wikipédia a pri chýbajúcom údaji sa použije SingerBio. Nové vyhľadávateľné údaje z wiki infoboxu sú hudobné nástroje, meno otca, meno matky, partneri a rodné meno. Pôvodné hodnoty oboch zdrojov zostávajú v tabuľke `joined`.
+
 ### 2. Návrh a implementácia indexu PyLucene
 
 V PyLucene som vytvorila lokálny index so skórovaním BM25. Pre riadok so SingerBio profilom je `document_id` rovné pôvodnému `artist_id`. Článok iba z Wikipédie dostane samostatné ID, napríklad `wiki:875`. Vďaka tomu ho môžem vyhľadať a zobraziť aj bez profilu SingerBio. [Implementácia indexu](../singerbio/lucene_index.py)
@@ -77,7 +79,7 @@ V PyLucene som vytvorila lokálny index so skórovaním BM25. Pre riadok so Sing
 | Typ poľa | Príklady a využitie |
 |---|---|
 | `StringField` | Presné ID, pôvod riadka a typ interpreta. Dopyt `row_origin:wiki_only` vyberie samostatné wiki záznamy. |
-| `TextField` | Názov, biografia, wiki opis a žáner sa rozdelia na slová. Dajú sa prehľadať aj ako fráza. |
+| `TextField` | Meno a biografiu môžem prehľadávať aj ako frázu. Polia `genre`, `occupation`, `years_active` a `description` obsahujú údaje z Wikipédie. |
 | `IntPoint` | Číselné roky a počty umožňujú filtrovanie rozsahom. |
 | `StoredField` | Uložený záznam poskytuje údaje na výpis výsledku aj na vysvetlenie zhody. |
 
@@ -93,15 +95,15 @@ python -m singerbio --data-dir data/full-outer lucene-search 'row_origin:wiki_on
 
 Pri rovnakých voľných dopytoch porovnávam pôvodné vyhľadávanie TF-IDF a skórovanie BM25. Pôvodný index obsahuje iba profily SingerBio. Preto pri porovnaní obmedzujem výber výsledkov nového indexu na rovnakú skupinu profilov ešte pred výberom prvej päťky. Hodnota P@5 vyjadruje, koľko z prvých piatich výsledkov spĺňa pravidlo relevantnosti, delené piatimi. Pri bežnom vyhľadávaní sú prístupné aj samostatné wiki články. [Meranie a pravidlá relevantnosti](POROVNANIE.md)
 
-V meraní indexu po plnom spojení som pre dopyt „female pop singer songwriter“ získala 4/5 v pôvodnom TSV indexe a 0/5 v PyLucene. Pre „British rock band“ vyšlo 3/5 a 5/5. Pre „Classical composer opera symphony“ vyšlo 4/5 a 5/5. Každá dvojica porovnáva rovnaký dopyt na profiloch SingerBio podľa toho istého pravidla.
+V meraní indexu po plnom spojení som pre dopyt „female pop singer songwriter“ získala 4/5 v pôvodnom TSV indexe a 0/5 v PyLucene. Pre „British rock band“ vyšlo 3/5 a 5/5. Pre „Classical composer opera symphony“ vyšlo 4/5 a 4/5. Každá dvojica porovnáva rovnaký dopyt na profiloch SingerBio podľa toho istého pravidla.
 
 ### 6. Typy dopytov
 
 | Typ | Príklad | Čo overujem |
 |---|---|---|
-| AND | `artist_id:the-alan-parsons-project AND wiki_genre:rock` | Jedna prijatá dvojica má pôvodné ID aj zodpovedajúci wiki žáner. |
+| AND | `artist_id:the-alan-parsons-project AND genre:rock` | Jedna prijatá dvojica má pôvodné ID aj zodpovedajúci wiki žáner. |
 | OR | `artist_id:abba OR wiki_page_id:880` | Viem nájsť obe samostatné podoby ABBA. |
-| Phrase | `wiki_genre:"progressive rock"` | Zadané slová nasledujú po sebe. |
+| Phrase | `genre:"progressive rock"` | Zadané slová nasledujú po sebe. |
 | Fuzzy | `name:beetles~1` | Povoľujem jednu úpravu hľadaného slova. |
 | Range | `--range formation_year 1970 1979` | Vyberám skupiny s rokom vzniku v určenom intervale vrátane hraníc. |
 

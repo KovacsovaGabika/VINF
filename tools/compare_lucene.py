@@ -64,6 +64,13 @@ def compare(baseline, lucene, *, independent_join=False):
             ):
                 raise ValueError(f"Missing independent identity decision for {artist_id}. Rebuild the Lucene index.")
             for key in ARTIST_FIELDS:
+                # Accepted pairs use Wikipedia's display name and can fill a
+                # missing identity year. All other SingerBio data must agree.
+                wiki_can_supply_value = key == "name" or (
+                    key in {"birth_year", "formation_year"} and not baseline.artists[artist_id][key]
+                )
+                if independent_join and profile["match_status"] == "matched" and wiki_can_supply_value:
+                    continue
                 value = profile.get(key)
                 if ("" if value is None else str(value)) != baseline.artists[artist_id][key]:
                     raise ValueError(f"Profile content differs for {artist_id}: {key}")

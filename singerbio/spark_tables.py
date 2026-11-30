@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 from .extract import ARTIST_FIELDS
-from .wiki import WIKI_FIELDS
+from .wiki import WIKI_DETAIL_FIELDS, WIKI_FIELDS
 
 
 EVIDENCE_FIELDS = ("wiki_artist_type", "wiki_identity_year", "wiki_music_evidence")
@@ -28,6 +28,13 @@ TABLE_FIELDS = {
 INTEGER_FIELDS = {*COUNT_FIELDS, *LEGACY_COUNTS, "pages_per_shard", "wiki_page_id", "wiki_identity_year",
                   "candidate_count", "count", "scanned", "candidate_pages", "artist_pages"}
 OPTIONAL_FIELDS = {*ARTICLE_FIELDS, "pages_per_shard"}
+
+# Published runs from before the infobox extension have the same join
+# decisions, but lack the five optional detail columns.
+PRIOR_JOINED_HEADERS = {
+    tuple(key for key in schema["joined"] if key not in WIKI_DETAIL_FIELDS)
+    for schema in (TABLE_FIELDS, LEGACY_TABLE_FIELDS)
+}
 
 
 def write_table(run, table, rows):
@@ -57,14 +64,18 @@ def read_table(path, table):
         raise ValueError(f"Expected a TSV file or Spark TSV directory: {path}")
     csv.field_size_limit(10_000_000)
     fields = TABLE_FIELDS[table]
+    accepted_headers = {fields, LEGACY_TABLE_FIELDS[table]}
+    if table == "joined":
+        accepted_headers.update(PRIOR_JOINED_HEADERS)
     run_header = None
     for file in files:
         with file.open(encoding="utf-8", newline="") as stream:
             reader = csv.DictReader(stream, delimiter="\t", strict=True)
             header = tuple(reader.fieldnames or ())
-            if header not in (fields, LEGACY_TABLE_FIELDS[table]) or (run_header and header != run_header):
+            if header not in accepted_headers or (run_header and header != run_header):
                 raise ValueError(f"{file}: expected {table} TSV header {fields}, got {reader.fieldnames}")
             run_header = header
+            missing_details = table == "joined" and header in PRIOR_JOINED_HEADERS
             for row in reader:
                 if None in row or None in row.values():
                     raise ValueError(f"{file}:{reader.line_num}: wrong number of columns")
@@ -76,4 +87,6 @@ def read_table(path, table):
                             row[key] = int(value)
                         except ValueError as exc:
                             raise ValueError(f"{file}:{reader.line_num}: invalid integer in {key}") from exc
+                if missing_details:
+                    row.update(dict.fromkeys(WIKI_DETAIL_FIELDS))
                 yield row
