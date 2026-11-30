@@ -1,7 +1,6 @@
 """Interactive terminal search over one open PyLucene index."""
 import re
 import sys
-from dataclasses import dataclass
 
 from .search_fields import FIELDS, query_for
 from .search_view import SearchView
@@ -75,93 +74,8 @@ def _guide(view):
     view.line("Voľný text: 2 → jazz piano. Po spustení môžeš napísať aj rovno jazz piano.")
     view.line("Vlastný dopyt Lucene: 11 → genre:jazz AND instruments:piano.")
     view.line("Hudobný nástroj: 3 → guitar")
-    view.line("Viac podmienok: /filtre → 13 → Finland → 8 → metal. Prázdny Enter spustí hľadanie.")
     view.line("Názvy nástrojov, žánre a texty v profiloch sú prevažne v angličtine.")
     view.line("/1  Detail výsledku   ·   /dalej a /spat  Listovanie   ·   /koniec  Koniec")
-
-
-@dataclass(frozen=True)
-class Condition:
-    label: str
-    value: str
-    query: str
-    ranges: tuple
-
-
-def _filter_results(engine, conditions, view):
-    clauses = [item.query for item in conditions if item.query]
-    query = clauses[0] if len(clauses) == 1 else " AND ".join(f"({clause})" for clause in clauses)
-    ranges = [bounds for item in conditions for bounds in item.ranges]
-    pages = ResultPages(engine, query, ranges)
-    pages.show(view)
-    return pages
-
-
-def _show_conditions(view, draft):
-    if draft:
-        view.line("Vybrané filtre (platia súčasne)")
-        for number, item in enumerate(draft, 1):
-            view.line(f"{number}. {item.label} = {item.value}")
-        view.line("Enter vyhľadá · -1 odstráni prvý filter · /vymaz odstráni všetky")
-    view.line("Zadaj číslo poľa. /pole zobrazí zoznam, /spat zruší úpravy.")
-
-
-def _edit_filters(engine, saved, source, output, view):
-    draft = list(saved)
-    view.field_menu(FIELDS, title="Kombinácia podmienok")
-    _show_conditions(view, draft)
-    while True:
-        entry = _read("Číslo poľa alebo Enter" if draft else "Číslo poľa", source, output).casefold()
-        if entry == "/spat":
-            return None
-        if entry == "/pole":
-            view.field_menu(FIELDS, title="Kombinácia podmienok")
-        elif entry == "/pomoc":
-            view.line("Napríklad 13 → Finland → 8 → metal. Každý vstup potvrď cez Enter.")
-        elif entry == "/vymaz":
-            draft.clear()
-        elif re.fullmatch(r"-[0-9]{1,9}", entry):
-            position = int(entry[1:])
-            if 1 <= position <= len(draft):
-                draft.pop(position - 1)
-            else:
-                view.line("Také číslo podmienky vo výbere nie je.")
-        elif not entry:
-            if not draft:
-                view.line("Vyber aspoň jedno pole. Napríklad 3 pre hudobný nástroj.")
-                continue
-            try:
-                pages = _filter_results(engine, draft, view)
-            except ValueError:
-                view.line("Podmienky sa nepodarilo vyhľadať. Skontroluj zápis vlastného dopytu Lucene.")
-            else:
-                return draft, pages
-        elif entry in FIELD_BY_NUMBER:
-            key, label, sample = FIELD_BY_NUMBER[entry]
-            if key == "lucene":
-                view.lucene_help()
-            else:
-                view.line(f"{label} · napríklad {sample}. Enter toto pole preskočí.")
-            while True:
-                value = _read(label, source, output)
-                if key == "lucene" and value.casefold() == "/pomoc":
-                    view.lucene_help()
-                    continue
-                if value.casefold() == "/spat":
-                    return None
-                if not value:
-                    break
-                try:
-                    query, ranges = query_for(key, value)
-                except ValueError as error:
-                    view.line(str(error))
-                else:
-                    draft.append(Condition(label, value, query, tuple(ranges)))
-                    break
-        else:
-            view.line(f"Vyber číslo poľa od 1 do {len(FIELDS)}. Zoznam zobrazíš cez /pole.")
-            continue
-        _show_conditions(view, draft)
 
 
 def run_ui(engine, input_stream=None, output_stream=None):
@@ -175,7 +89,6 @@ def run_ui(engine, input_stream=None, output_stream=None):
             pass
 
     selected = None
-    saved_filters = []
     pages = None
     choosing = False
     view.home(engine.document_count, FIELDS)
@@ -196,16 +109,6 @@ def run_ui(engine, input_stream=None, output_stream=None):
                 view.field_menu(FIELDS, active=selected[0] if selected else None)
                 view.line("Zadaj číslo poľa. Prázdny Enter ponechá pôvodný výber.")
                 choosing = True
-                continue
-            if command == "/filtre":
-                result = _edit_filters(engine, saved_filters, source, output, view)
-                if result is not None:
-                    saved_filters, pages = result
-                    selected = None
-                    view.line("/filtre upraví tento výber. Nové hľadanie začneš číslom poľa alebo voľným textom.")
-                else:
-                    view.line("Úpravy filtrov sú zrušené.")
-                choosing = False
                 continue
             if (choosing or selected is None) and value in FIELD_BY_NUMBER:
                 selected = FIELD_BY_NUMBER[value]

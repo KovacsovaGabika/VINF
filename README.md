@@ -19,9 +19,9 @@ Na úvodnej obrazovke sú všetky polia očíslované od 1 do 20. Zadaj číslo 
 | Interpreta podľa mena | Zadaj `1` a potom `Queen`. |
 | Slová v celom profile | Napíš rovno `jazz piano` alebo vyber pole `2` a zadaj tieto slová. Výsledok musí obsahovať obe slová. |
 | Interpretov podľa nástroja | Zadaj `3` a potom `guitar`. |
-| Skupiny podľa krajiny aj roku vzniku | Zadaj `/filtre`. Vyber `12` a napíš `skupina`, vyber `13` a napíš `Finland`, potom vyber `10` a napíš `1990–1999`. Keď sa program opäť opýta na číslo poľa, stlač Enter. |
+| Fínske skupiny založené v rokoch 1990–1999 | Vyber `11` a zadaj `artist_type:group AND country:Finland AND formation_year:[1990 TO 1999]`. |
 
-Príkaz `/pole` znova zobrazí očíslovaný zoznam. Rovnaké čísla fungujú aj pri kombinovaní cez `/filtre`. Pri voľbe `11` uvidíš zápisy ako `genre:rock` a `name:"Linkin Park"` aj logické operátory `AND`, `OR` a `NOT`. Počas zadávania dopytu zoznam znova otvoríš cez `/pomoc`. Detail prvého výsledku otvoríš cez `/1`, na listovanie slúžia `/dalej` a `/spat`. Program zavrieš cez `/koniec`.
+Príkaz `/pole` znova zobrazí očíslovaný zoznam. Pri voľbe `11` uvidíš zápisy ako `genre:rock` a `name:"Linkin Park"` aj logické operátory `AND`, `OR` a `NOT`. Počas zadávania dopytu zoznam znova otvoríš cez `/pomoc`. Detail prvého výsledku otvoríš cez `/1`, na listovanie slúžia `/dalej` a `/spat`. Program zavrieš cez `/koniec`.
 
 Program používa index v `data/full-outer/lucene`. Pri čerstvom klone ho najskôr vytvor príkazom `lucene-index` uvedeným nižšie.
 

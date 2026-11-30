@@ -107,19 +107,21 @@ class SearchView:
         self.line()
         self.line("Podľa mena zadaj 1, stlač Enter, napíš Queen a potvrď.")
         self.line("Voľný text napíš priamo, napríklad jazz piano.")
-        self._wrap("/filtre  Kombinovať polia    /pomoc  Návod    /koniec  Ukončiť")
+        self._wrap("/pole  Výber poľa    /pomoc  Návod    /koniec  Ukončiť")
 
-    def field_menu(self, fields, *, active=None, title=None):
-        self.heading(title or "Výber poľa")
+    def field_menu(self, fields, *, active=None):
+        self.heading("Výber poľa")
         self._numbered_fields(fields, active)
 
     def lucene_help(self):
         self.heading("Polia pre dopyt Lucene")
         self._columns((
             "genre:rock", 'name:"Linkin Park"', 'birth_name:"Destiny Hope Cyrus"',
-            "artist_type:group", "country:Finland", "gender:female",
+            "birth_year:1992", "birth_year:[1990 TO 1999]", "artist_type:group",
+            "formation_year:1970", "country:Finland", "gender:female",
             "instruments:piano", "occupation:singer", "years_active:present", 'latest_album:"From Zero"',
             'father_name:"Woody Guthrie"', 'mother_name:"Marjorie Mazia"', 'partners:"Liam Hemsworth"',
+            "debut_year:1995", "recording_span:10", "awards:5",
             "text:jazz", "biography:rock", 'description:"rock band"',
             "row_origin:matched", "artist_id:queen", "wiki_page_id:880", "document_id:queen",
         ))

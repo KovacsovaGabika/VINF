@@ -238,8 +238,8 @@ class LuceneSearch:
         self.resources.close()
 
     def _parse(self, query):
-        from org.apache.lucene.queryparser.classic import QueryParser
-        parser = QueryParser("text", self.tokenizer)
+        from .lucene_parser import ArtistQueryParser
+        parser = ArtistQueryParser("text", self.tokenizer)
         if not self.legacy_fields or ":" not in query:
             return parser.parse(query)
 

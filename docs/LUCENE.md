@@ -45,6 +45,8 @@ Textové polia spracúva `StandardAnalyzer`. Pri vyhľadávaní boduje Lucene š
 
 ## Dopyty na predvedenie
 
+Vo voľbe `11` aj v príkaze `lucene-search` môžeš zadať presný rok narodenia `birth_year:1992` alebo rozsah `birth_year:[1990 TO 1999]` vrátane oboch rokov.
+
 Tieto príkazy spusti v tom istom termináli kontajnera. Prepínač `--json` zobrazí aj obsah polí konkrétneho výsledku.
 
 ```bash

@@ -46,9 +46,9 @@ def test_plain_words_search_everywhere_and_name_is_a_selectable_field():
     ]
 
 
-def test_numbered_menu_lists_all_twenty_fields_on_start_and_in_each_picker(monkeypatch):
+def test_numbered_menu_lists_all_twenty_fields_on_start_and_in_the_field_picker(monkeypatch):
     monkeypatch.setenv('COLUMNS', '80')
-    for action in ((), ('/pole',), ('/filtre',)):
+    for action in ((), ('/pole',)):
         calls, output = session(*action, '/koniec')
         assert not calls
         for number, (_, label, _) in enumerate(FIELDS, 1):
@@ -72,10 +72,12 @@ def test_lucene_choice_prints_query_reference_on_entry_and_help(monkeypatch):
     for guide in (initial, repeated):
         assert 'genre:rock' in guide
         assert 'name:"Linkin Park"' in guide
+        assert 'birth_year:1992' in guide
+        assert 'birth_year:[1990 TO 1999]' in guide
         for field in ('birth_name', 'country', 'artist_type', 'gender', 'instruments',
                       'latest_album', 'occupation', 'years_active', 'father_name', 'mother_name',
                       'partners', 'text', 'biography', 'description', 'row_origin', 'artist_id',
-                      'wiki_page_id', 'document_id'):
+                      'wiki_page_id', 'document_id', 'formation_year', 'debut_year', 'recording_span', 'awards'):
             assert re.search(rf'\b{field}:\S', guide)
         assert 'AND, OR, NOT' in guide
         assert 'genre:jazz AND instruments:piano' not in guide
@@ -95,36 +97,23 @@ def test_result_list_and_detail_display_canonical_profile_fields(monkeypatch):
         assert text in detail
 
 
-def test_lucene_filter_help_keeps_waiting_for_the_query(monkeypatch):
-    monkeypatch.setenv('COLUMNS', '80')
-    raw = 'name:"Linkin Park"'
-    calls, output = session('/filtre', '11', '/pomoc', raw, '')
-    assert calls == [(raw, [], None)]
-    assert output.count('Polia pre dopyt Lucene') == 2
+def test_removed_filter_command_leaves_numbered_search_and_lucene_combinations_available():
+    raw = 'artist_type:group AND country:Finland AND formation_year:[1990 TO 1999]'
+    calls, output = session('/pomoc', '/filtre', '10', '1990-1999', '/pole', '11', raw)
+    assert calls == [('', [('formation_year', 1990, 1999)], None), (raw, [], None)]
+    assert '/filtre' not in output
+    assert 'Kombinácia podmienok' not in output
 
 
-def test_filter_builder_accepts_each_field_number_directly():
-    calls, _ = session('/filtre', '13', 'Finland', '8', 'metal', '', '/koniec')
-    (query, bounds, cursor), = calls
-    assert set(query.replace('(', '').replace(')', '').split(' AND ')) == {
-        'country:"Finland"', 'genre:"metal"'}
-    assert bounds == []
-    assert cursor is None
-
-
-def test_text_menu_and_filters_keep_two_text_modes_and_reject_removed_shortcuts():
+def test_text_menu_keeps_two_text_modes_and_rejects_removed_shortcuts():
     obsolete = ("21", "22", "23", "24", "25", "26")
-    calls, picker = session("/pole", *obsolete, "2", "jazz piano")
+    calls, output = session("/pole", *obsolete, "2", "jazz piano")
     assert calls == [('"jazz" AND "piano"', [], None)]
 
-    raw = 'genre:rock OR name:"Queen"'
-    calls, filters = session("/filtre", *obsolete, "11", raw, "")
-    assert calls == [(raw, [], None)]
-    for output in (picker, filters):
-        assert "Celý text" in output and "Vlastný dopyt Lucene" in output
-        assert "Biografia zo SingerBio" not in output
-        assert "Opis z Wikipédie" not in output
-        assert "Zdroj a identifikátory" not in output
+    assert "Celý text" in output and "Vlastný dopyt Lucene" in output
+    assert "Biografia zo SingerBio" not in output
+    assert "Opis z Wikipédie" not in output
+    assert "Zdroj a identifikátory" not in output
 
 
 def test_paging_opens_the_chosen_profile_and_new_search_starts_at_rank_one():
@@ -144,35 +133,3 @@ def test_malformed_year_and_lucene_syntax_allow_a_followup_search():
         [('birth_year', 1992, 1992)], [('formation_year', 1980, 1990)], [], [],
     ]
     assert [query for query, _, _ in calls[-2:]] == ['name:(', 'artist_type:group']
-
-
-def test_combined_fields_are_applied_together_and_editing_restarts_paging():
-    calls, output = session('/filtre', '12', 'skupina', '13', 'Finland', '10', '1990-1999', '',
-                            '/dalej', '/6', '/filtre', '-2', '', '/1')
-    assert len(calls) == 3
-    (first, bounds, cursor), following_page, (edited, kept_bounds, edited_cursor) = calls
-    assert cursor is None
-    clauses = first.replace('"', '').replace('(', '').replace(')', '').split(' AND ')
-    assert set(clauses) == {'artist_type:group', 'country:Finland'}
-    assert bounds == [('formation_year', 1990, 1999)]
-    assert following_page == (first, bounds, 5)
-    assert edited.replace('"', '').strip('()') == 'artist_type:group'
-    assert kept_bounds == bounds
-    assert edited_cursor is None
-    assert 'https://example.org/profile/6' in output
-    assert 'https://example.org/profile/1' in output
-
-
-def test_clearing_draft_and_cancelling_preserve_previous_search_and_saved_filters():
-    calls, output = session('/filtre', '9', '1992', '', '/dalej',
-                            '/filtre', '/vymaz', '', '/spat', '/6',
-                            '/filtre', '', '/koniec', 'silence')
-    assert len(calls) == 3
-    assert all(bounds == [('birth_year', 1992, 1992)] for _, bounds, _ in calls)
-    assert [cursor for _, _, cursor in calls] == [None, 5, None]
-    assert 'https://example.org/profile/6' in output
-
-
-def test_unsubmitted_filter_never_runs_on_exit_or_eof():
-    assert session('/filtre', '3')[0] == []
-    assert session('/filtre', '3', '/koniec', 'piano', '')[0] == []

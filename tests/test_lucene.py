@@ -67,7 +67,7 @@ class TestPyLucene(unittest.TestCase):
     def test_joined_search_and_failed_rebuild(self):
         rows = [
             dict(artist_id="a-a", name="Alpha Example", artist_type="person",
-                 biography="A folk singer", birth_year=1970, wiki_page_id=24,
+                 biography="A folk singer", birth_year=1970, awards=2, wiki_page_id=24,
                  wiki_genre="chamber pop", wiki_occupation="singer", wiki_years_active="1992–present",
                  wiki_description="American vocalist", wiki_title="Alpha Example (singer)", wiki_artist_type="person",
                  wiki_identity_year=1970, wiki_instruments="vocals; piano", wiki_birth_name="Alice Example",
@@ -77,7 +77,8 @@ class TestPyLucene(unittest.TestCase):
             dict(artist_id="b", name="Beta", artist_type="group", biography="A rock band",
                  row_origin="singerbio_only", match_status="unmatched", match_reason="no_candidate", candidate_count=0),
             dict(artist_id="c", name="Gamma", artist_type="person", biography="A folk composer",
-                 birth_year=1990, row_origin="singerbio_only", match_status="unmatched", match_reason="no_candidate", candidate_count=0),
+                 birth_year=1990, awards=10, row_origin="singerbio_only", match_status="unmatched",
+                 match_reason="no_candidate", candidate_count=0),
             dict(wiki_title="Wiki Quartet (group)", wiki_page_id=88, wiki_genre="string quartet",
                  wiki_artist_type="group", wiki_identity_year=1995,
                  row_origin="wiki_only", match_status="unmatched", match_reason="no_accepted_profile", candidate_count=0),
@@ -118,6 +119,21 @@ class TestPyLucene(unittest.TestCase):
                 self.assertEqual(ids("artist_id:a-a"), {"a-a"})
                 self.assertEqual(ids("*:*", born_from=1970, born_to=1970), {"a-a"})
                 self.assertEqual(ids("folk", ranges=[("birth_year", 1980, 2000)]), {"c"})
+                for query, expected in (
+                    ("birth_year:1970", {"a-a"}),
+                    ("birth_year:(1970 1990)", {"a-a", "c"}),
+                    ("birth_year:1992", set()),
+                    ("years_active:1992", {"a-a"}),
+                    ("birth_year:[1970 TO 1990]", {"a-a", "c"}),
+                    ("birth_year:[* TO *]", {"a-a", "c"}),
+                    ("birth_year:{1970 TO *]", {"c"}),
+                    ("birth_year:[* TO 1990}", {"a-a"}),
+                    ("(birth_year:1990 OR genre:pop) AND artist_type:person", {"a-a", "c"}),
+                    ("artist_type:person NOT birth_year:1970", {"c"}),
+                    ("awards:[2 TO 10]", {"a-a", "c"}),
+                ):
+                    with self.subTest(query=query):
+                        self.assertEqual(ids(query), expected)
                 fields = {"instruments": "piano", "father_name": "Paul", "mother_name": "Rita",
                           "partners": "Evan", "birth_name": "Alice"}
                 for field, value in fields.items():
