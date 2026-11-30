@@ -2,8 +2,6 @@
 
 SingerBio spája uložené profily hudobných interpretov s článkami anglickej Wikipédie. Spark vytvorí samostatnú tabuľku pre každý zdroj, overí zhodné identity a použije plné vonkajšie spojenie. Do výsledného TSV a vyhľadávania v PyLucene sa tak dostanú aj hudobníci a skupiny objavení iba na Wikipédii.
 
-**Konzultácia 5 a odovzdanie 2** majú samostatné texty na skopírovanie do DokuWiki. [Konzultácia 5 – evaluácia](docs/Konzultacia_5_DokuWiki.txt) · [Odovzdanie druhej časti projektu](docs/Odovzdanie_2_DokuWiki.txt)
-
 Ku konzultáciám 3 a 4 je dostupný [scenár](docs/SCENAR_KONZULTACIE.md), [ťahák na tlač](output/pdf/Tahak_na_konzultacie.pdf) a text vo formáte [Markdown](docs/Text_na_konzultacie_3_a_4.md), [Word](docs/Text_na_konzultacie_3_a_4_full_outer.docx) aj [DokuWiki](docs/Text_na_konzultacie_3_a_4_DokuWiki.txt).
 
 ## Interaktívny vyhľadávač v PowerShelli
